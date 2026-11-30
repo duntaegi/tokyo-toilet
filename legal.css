@@ -2,7 +2,7 @@
 @media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--text:#fff;--sub:#a1a1a6;--sep:rgba(84,84,88,.55);--blue:#0A84FF}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
-  word-break:keep-all;line-height:1.7;font-size:15px;padding:calc(env(safe-area-inset-top) + 20px) 0 calc(env(safe-area-inset-bottom) + 40px)}
+  word-break:keep-all;line-height:1.7;font-size:15px;padding:calc(max(env(safe-area-inset-top), var(--safe-area-inset-top, 0px)) + 20px) 0 calc(max(env(safe-area-inset-bottom), var(--safe-area-inset-bottom, 0px)) + 40px)}
 main{max-width:680px;margin:0 auto;padding:0 20px}
 h1{font-size:28px;letter-spacing:-.4px;margin:0 0 4px}
 h2{font-size:18px;margin:28px 0 8px}

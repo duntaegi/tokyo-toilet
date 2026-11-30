@@ -131,6 +131,7 @@ async function vote(it, v) {
     });
     if (res) VOTES[id] = res;
     myVotes[id] = v; localStorage.setItem('toilet.myv', JSON.stringify(myVotes));
+    if (window.buzz) buzz();
     toast(v === 'y' ? '알려주셔서 고마워요!' : '알려주셔서 고마워요.<br>다른 분들께 큰 도움이 돼요.');
     refresh();
   } catch (e) {

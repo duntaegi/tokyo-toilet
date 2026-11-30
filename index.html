@@ -19,7 +19,7 @@
 :root{
   --bg:#f2f2f7;--card:#fff;--text:#1c1c1e;--sub:#6e6e73;--muted:#8e8e93;--sep:rgba(60,60,67,.16);
   --blue:#007AFF;--green:#30B07A;--orange:#FF9500;--red:#FF3B30;--float:rgba(255,255,255,.94);--fill:rgba(120,120,128,.12);
-  --st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom);
+  --st:max(env(safe-area-inset-top), var(--safe-area-inset-top, 0px));--sb:max(env(safe-area-inset-bottom), var(--safe-area-inset-bottom, 0px));
 }
 @media (prefers-color-scheme:dark){:root{
   --bg:#000;--card:#1c1c1e;--text:#fff;--sub:#a1a1a6;--muted:#8e8e93;--sep:rgba(84,84,88,.55);
@@ -230,7 +230,7 @@ body.full #chips{display:none}
 <script src="data.js"></script>
 <script src="firebase-config.js"></script>
 <script>
-const APP_VER = 'v15';
+const APP_VER = 'v16';
 const CONTACT = 'duntaegi@gmail.com';   // 문의 이메일 (스토어에도 같은 주소)
 const $ = s => document.querySelector(s);
 
@@ -467,7 +467,11 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', 
 const sheet = $('#sheet');
 let mode = 'peek';   // mini | peek | full | detail
 const ORDER = ['mini', 'peek', 'full'];
-function sb() { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sb')) || 0; }
+// 화면 위아래 안전 여백을 실제 px 로 재기 (CSS 변수는 글자 그대로 나오므로 숨긴 상자로 잰다)
+const _probe = document.createElement('div');
+_probe.style.cssText = 'position:fixed;left:0;top:0;width:0;visibility:hidden;pointer-events:none;padding-top:var(--st);padding-bottom:var(--sb)';
+document.body.appendChild(_probe);
+function sb() { return parseFloat(getComputedStyle(_probe).paddingBottom) || 0; }
 function miniH() { return 20 + 30 + 30 + sb(); }
 // 처음엔 가까운 곳 2개만 보이는 높이
 function peekH() { const r = $('#list .row'), top = $('#listScroll').offsetTop || 78; return top + 2 * (r ? r.offsetHeight : 62) + 16 + sb(); }
@@ -591,8 +595,10 @@ let selMarker = null, cur = null;
 const PHRASE = `<div class="lbl">가게에서 빌릴 때</div>
   <div class="group mb"><div class="phrase"><div class="p1">직원에게 이 화면을 보여주세요</div>
   <div class="p2">トイレをお借りしても<br>いいですか？</div><div class="p3">화장실 좀 써도 될까요?</div></div></div>`;
+// 앱에서 누를 때 살짝 진동
+function buzz() { try { window.Capacitor?.Plugins?.Haptics?.impact({style: 'LIGHT'}); } catch (e) {} }
 function openDetail(it, fromMap) {
-  cur = it;
+  cur = it; buzz();
   const d = fromMe(it), st = status(it), ns = nearSt(it) || stName(it.s);
   const sub = [KIND[it.k].name, ns && it.k !== 3 ? ns + '역 근처' : '', isToilet(it) ? (it.f & F.FEE ? '유료' : '무료') : ''].filter(Boolean).join(' · ');
   const ja = it.k ? (it.ko ? it.ja : '') : it.ja;
@@ -715,7 +721,9 @@ if (document.fonts) document.fonts.ready.then(() => { if (mode === 'peek') setMo
 // 이미 위치 권한을 허락했으면 바로 내 위치로, 아니면 버튼을 누를 때 묻는다
 // 위치 권한을 이미 허락한 경우에만 조용히 내 위치로. 처음 여는 사람에게는 묻지 않고, 버튼을 누를 때 묻는다
 if (navigator.permissions) navigator.permissions.query({name: 'geolocation'}).then(r => { if (r.state === 'granted') locate(true, true); }).catch(() => {});
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+const IS_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+// 웹에서만 오프라인 저장(서비스 워커). 앱은 파일이 이미 폰 안에 있다
+if (!IS_APP && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 </script>
 <script src="community.js"></script>
 </body>
