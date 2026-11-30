@@ -183,7 +183,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="data.js"></script>
 <script>
-const APP_VER = 'v2';
+const APP_VER = 'v3';
 const $ = s => document.querySelector(s);
 
 /* ---------- 데이터 ---------- */
@@ -207,6 +207,7 @@ function nearSt(it) {
 }
 function title(it) {
   if (it.k === 1) return it.ko || it.ja || '편의점';
+  if (it.ko) return it.ko;   // 공원 이름이나 화장실 이름을 한국어로 옮긴 것
   const n = nearSt(it);
   return n ? `${n}역 ${dirFrom(it)} 화장실` : '공중화장실';
 }

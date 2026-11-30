@@ -172,6 +172,8 @@ for e in els:
     if t.get('amenity') == 'toilets':
         if chinese(t.get('name')): skipped['중국어 데이터'] += 1; continue
         if t.get('access') in ('private', 'no'): skipped['출입 금지'] += 1; continue
+        if re.search(r'災害|マンホール|仮設', t.get('name', '')) or t.get('portable') == 'yes':
+            skipped['재해용·임시'] = skipped.get('재해용·임시', 0) + 1; continue
         f = 0
         if t.get('fee') == 'yes': f |= 2
         if t.get('wheelchair') in ('yes', 'designated') or t.get('toilets:wheelchair') == 'yes': f |= 4
@@ -222,6 +224,105 @@ for r in toilets:
         keep.append(r); cells.setdefault(key, []).append(r)
 toilets = keep
 skipped['겹친 것'] = dup
+
+# ---------- 공원 안 화장실이면 공원 이름을 붙인다 (parks.json 이 있을 때) ----------
+PARKS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'parks.json')
+def pip(lat, lon, poly):
+    inside = False; j = len(poly) - 1
+    for i in range(len(poly)):
+        yi, xi = poly[i]; yj, xj = poly[j]
+        if (yi > lat) != (yj > lat) and lon < (xj - xi) * (lat - yi) / (yj - yi + 1e-15) + xi: inside = not inside
+        j = i
+    return inside
+def edge_dist(lat, lon, poly):
+    best = 1e9
+    for i in range(len(poly) - 1):
+        a1, o1 = poly[i]; a2, o2 = poly[i+1]
+        kx = math.cos(math.radians(lat)) * 111320; ky = 110540
+        px, py = (lon-o1)*kx, (lat-a1)*ky; vx, vy = (o2-o1)*kx, (a2-a1)*ky
+        L = vx*vx + vy*vy
+        t = 0 if L == 0 else max(0, min(1, (px*vx + py*vy) / L))
+        best = min(best, math.hypot(px - t*vx, py - t*vy))
+    return best
+def clean_park(n):
+    return re.sub(r'^(東京都立|都立|[^\s]{1,4}区立|区立)\s*', '', n).strip()
+parks = []
+if os.path.exists(PARKS):
+    for e in json.load(open(PARKS, encoding='utf-8'))['elements']:
+        name = e.get('tags', {}).get('name')
+        if not name or chinese(name): continue
+        rings = []
+        if e['type'] == 'way' and e.get('geometry'):
+            rings.append([(g['lat'], g['lon']) for g in e['geometry']])
+        elif e['type'] == 'relation':
+            for m in e.get('members', []):
+                if m.get('role') == 'outer' and m.get('geometry'):
+                    rings.append([(g['lat'], g['lon']) for g in m['geometry']])
+        for ring in rings:
+            if len(ring) < 4: continue
+            las = [p[0] for p in ring]; los = [p[1] for p in ring]
+            area = (max(las)-min(las)) * (max(los)-min(los))
+            parks.append(dict(name=clean_park(name), ring=ring, bb=(min(las), max(las), min(los), max(los)), area=area,
+                              ko=e['tags'].get('name:ko', '')))
+    pgrid = {}
+    for i, p in enumerate(parks):
+        for gy in range(int(p['bb'][0]*200), int(p['bb'][1]*200)+1):
+            for gx in range(int(p['bb'][2]*200), int(p['bb'][3]*200)+1):
+                pgrid.setdefault((gy, gx), []).append(i)
+    inpark = 0
+    for r in toilets:
+        if r['k'] != 't': continue
+        cand = set()
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                cand.update(pgrid.get((int(r['lat']*200)+dy, int(r['lon']*200)+dx), []))
+        best = None
+        for i in cand:
+            p = parks[i]
+            if not (p['bb'][0]-0.0003 < r['lat'] < p['bb'][1]+0.0003 and p['bb'][2]-0.0004 < r['lon'] < p['bb'][3]+0.0004): continue
+            if pip(r['lat'], r['lon'], p['ring']) or edge_dist(r['lat'], r['lon'], p['ring']) < 20:
+                if best is None or p['area'] < best['area']: best = p
+        if best: r['park'] = best; inpark += 1
+    skipped['공원 안 화장실'] = inpark
+
+# ---------- 일본어 이름 -> 한국어 (구글 번역, 결과는 ko_cache.json 에 저장해서 다시 안 물어봄) ----------
+import urllib.request, urllib.parse
+CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ko_cache.json')
+cache = json.load(open(CACHE, encoding='utf-8')) if os.path.exists(CACHE) else {}
+def gtx(lines):
+    data = urllib.parse.urlencode({'q': '\n'.join(lines)}).encode()
+    req = urllib.request.Request('https://translate.googleapis.com/translate_a/single?client=gtx&sl=ja&tl=ko&dt=t', data=data,
+                                 headers={'User-Agent': 'Mozilla/5.0', 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'})
+    res = json.loads(urllib.request.urlopen(req, timeout=30).read().decode('utf-8'))
+    out = ''.join(seg[0] for seg in res[0] if seg[0]).split('\n')
+    return out
+def translate_all(words):
+    todo = [w for w in dict.fromkeys(words) if w and w not in cache]
+    for i in range(0, len(todo), 60):
+        chunk = todo[i:i+60]
+        try:
+            out = gtx(chunk)
+            if len(out) != len(chunk): out = [gtx([w])[0] for w in chunk]
+        except Exception as ex:
+            print('번역 실패', ex); break
+        for w, k in zip(chunk, out): cache[w] = k.strip()
+    json.dump(cache, open(CACHE, 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
+def ko_toilet_title(ko):
+    if not ko or re.search(r'[぀-ヿ一-鿿]', ko): return ''   # 번역이 안 된 한자/가나가 남으면 쓰지 않음
+    ko = re.sub(r'\s*(공중\s*화장실|공중\s*변소|공공\s*화장실|공중\s*화장|화장실|변소|수세식|손\s*세척소|세면소)\s*$', '', ko).strip()
+    return (ko + ' 화장실') if ko else ''
+own = [r['ja'] for r in toilets if r['k'] == 't' and r['ja']]
+pk = [r['park']['name'] for r in toilets if r['k'] == 't' and r.get('park') and not r['ja'] and not r['park']['ko']]
+translate_all(own + pk)
+for r in toilets:
+    if r['k'] != 't': continue
+    if r['ja'] and ko_toilet_title(cache.get(r['ja'], '')):
+        r['ko'] = ko_toilet_title(cache[r['ja']])
+    elif r.get('park'):
+        p = r['park']; k = ko_toilet_title(p['ko'] or cache.get(p['name'], ''))
+        if k:
+            r['ko'] = k
+            if not r['ja']: r['ja'] = p['name']
 
 # 역 정보 붙이기
 for r in toilets:
