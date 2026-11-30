@@ -51,7 +51,7 @@ h1{font-size:28px;margin:4px 4px 14px;letter-spacing:-.4px}
     <div class="stats">
       <div class="stat"><b id="sPh">-</b><span>사진</span></div>
       <div class="stat"><b id="sRep">-</b><span>신고된 사진</span></div>
-      <div class="stat"><b id="sPl">-</b><span>투표 받은 곳</span></div>
+      <div class="stat"><b id="sPl">-</b><span>투표받은 곳</span></div>
       <div class="stat"><b id="sFx">-</b><span>수정 요청</span></div>
     </div>
     <div class="seg"><button data-t="ph" class="on">사진</button><button data-t="vo">투표</button><button data-t="fx">수정 요청</button></div>
@@ -88,7 +88,7 @@ au.onAuthStateChanged(auth, u => {
   if (!u || u.isAnonymous) {
     $('#who').innerHTML = '';
     $('#main').hidden = true;
-    $('#msg').innerHTML = '관리자 계정으로 로그인해 주세요.<br><br><button class="btn pri" id="login"><i class="ti ti-brand-google"></i>구글로 로그인</button>';
+    $('#msg').innerHTML = '관리자 계정으로 로그인해주세요.<br><br><button class="btn pri" id="login"><i class="ti ti-brand-google"></i>구글로 로그인</button>';
     $('#login').onclick = () => au.signInWithPopup(auth, new au.GoogleAuthProvider()).catch(e => alertMsg('로그인하지 못했어요: ' + e.code));
     return;
   }

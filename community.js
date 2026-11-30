@@ -77,13 +77,13 @@ function cmRender(it) {
       ${tot ? `<div class="vbar"><div style="width:${r}%"></div></div>
         <div class="vcnt"><span>있어요 ${v.y}명 (${r}%)</span><span>없어요 ${v.n}명</span></div>
         ${v.t ? `<div class="vlast">마지막 확인: ${ago(tsMs(v.t))}</div>` : ''}`
-      : `<div class="vlast">아직 아무도 확인하지 않았어요.<br>다녀오셨다면 알려 주세요!</div>`}
+      : `<div class="vlast">아직 아무도 확인하지 않았어요.<br>다녀오셨다면 알려주세요!</div>`}
     </div>
     <div class="lbl">사진 인증 <span id="phn"></span></div>
     <div class="group cmp"><div class="phs" id="phs">
       <label class="addph"><input type="file" accept="image/*" id="phIn" hidden><i class="ti ti-camera-plus"></i><span>올리기</span></label>
     </div></div>
-    <div class="phnote">화장실 입구나 표지판을 찍어 주세요.<br>사람 얼굴은 나오지 않게 해 주세요.</div>`;
+    <div class="phnote">화장실 입구나 표지판을 찍어주세요.<br>사람 얼굴은 나오지 않게 해주세요.</div>`;
   box.querySelectorAll('.vb').forEach(b => b.onclick = () => vote(it, b.dataset.v));
   $('#phIn').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) upload(it, f); };
   loadPhotos(it);
@@ -109,10 +109,10 @@ async function vote(it, v) {
     });
     if (res) VOTES[id] = res;
     myVotes[id] = v; localStorage.setItem('toilet.myv', JSON.stringify(myVotes));
-    toast(v === 'y' ? '알려 주셔서 고마워요!' : '알려 주셔서 고마워요.<br>다른 분들께 큰 도움이 돼요.');
+    toast(v === 'y' ? '알려주셔서 고마워요!' : '알려주셔서 고마워요.<br>다른 분들께 큰 도움이 돼요.');
     refresh();
   } catch (e) {
-    console.error(e); toast('지금은 저장하지 못했어요.<br>잠시 후 다시 눌러 주세요.');
+    console.error(e); toast('지금은 저장하지 못했어요.<br>잠시 후 다시 눌러주세요.');
   }
   if (cur === it) cmRender(it);
 }
@@ -164,7 +164,7 @@ async function upload(it, file) {
     await b.commit();
     toast('사진을 올렸어요. 고마워요!');
   } catch (e) {
-    console.error(e); toast('사진을 올리지 못했어요.<br>잠시 후 다시 해 주세요.');
+    console.error(e); toast('사진을 올리지 못했어요.<br>잠시 후 다시 해주세요.');
   }
   if (cur === it) cmRender(it);
 }
@@ -232,7 +232,7 @@ function fixForm(it) {
     <div class="lbl">어떤 점이 달랐나요?</div>
     <div class="group fixf">
       ${FIX_KINDS.map(([k, t]) => `<label class="fo"><input type="radio" name="fk" value="${k}"><span>${t}</span></label>`).join('')}
-      <textarea id="fixMsg" maxlength="200" rows="3" placeholder="자세히 적어 주시면 도움이 돼요 (선택)"></textarea>
+      <textarea id="fixMsg" maxlength="200" rows="3" placeholder="자세히 적어주시면 도움이 돼요 (선택)"></textarea>
     </div>
     <div class="fixerr" id="fixErr"></div>
     <div class="fixbtns"><button class="fb2" id="fixCancel">취소</button><button class="fb1" id="fixSend">보내기</button></div>`;
@@ -240,16 +240,16 @@ function fixForm(it) {
   $('#fixCancel').onclick = () => fixRender(it);
   $('#fixSend').onclick = async () => {
     const k = (box.querySelector('input[name=fk]:checked') || {}).value;
-    if (!k) { $('#fixErr').textContent = '어떤 점이 달랐는지 골라 주세요.'; return; }
+    if (!k) { $('#fixErr').textContent = '어떤 점이 달랐는지 골라주세요.'; return; }
     const msg = $('#fixMsg').value.trim().slice(0, 200);
     $('#fixSend').disabled = true; $('#fixSend').textContent = '보내는 중';
     try {
       const u = await fbUser(), {fs, db} = fb;
       await fs.addDoc(fs.collection(db, 'places', pid(it), 'fixes'), {k, msg, uid: u.uid, t: fs.serverTimestamp()});
-      box.innerHTML = `<div class="fixdone">알려 주셔서 고마워요.<br>확인해서 고칠게요.</div>`;
+      box.innerHTML = `<div class="fixdone">알려주셔서 고마워요.<br>확인해서 고칠게요.</div>`;
     } catch (e) {
       console.error(e);
-      $('#fixErr').textContent = '지금은 보내지 못했어요. 잠시 후 다시 해 주세요.';
+      $('#fixErr').textContent = '지금은 보내지 못했어요. 잠시 후 다시 해주세요.';
       $('#fixSend').disabled = false; $('#fixSend').textContent = '보내기';
     }
   };
