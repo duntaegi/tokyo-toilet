@@ -1,0 +1,220 @@
+// 화장실 '있어요/없어요' 투표와 사진 인증
+// 데이터는 Firebase 프로젝트 tokyo-toilet 의 Firestore 에 저장한다.
+//   places/{pid}                 { y, n, t }          있어요 수, 없어요 수, 마지막 확인 시각
+//   places/{pid}/votes/{uid}     { v: 'y'|'n', t }    기기(익명 로그인)마다 한 표
+//   places/{pid}/thumbs/{id}     { d, uid, t, rep }   사진 작은 그림, 신고 수 (3 이상이면 숨김)
+//   places/{pid}/full/{id}       { d, uid, t }        사진 큰 그림
+//   places/{pid}/thumbs/{id}/reports/{uid} { t }      신고 (한 기기에 한 번)
+const FB_CONFIG = window.TOILET_FB || null;
+const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+const HIDE_AT = 3;               // 신고가 이만큼 쌓이면 사진을 숨긴다
+const BADGE_MIN = 3;             // 이만큼 눌러야 목록에 표시가 붙는다
+const VOTES = {};                // pid -> {y, n, t}
+let fbP = null, fb = null;
+
+const pid = it => 'tcms'[it.k] + '_' + it.lat.toFixed(5) + '_' + it.lon.toFixed(5);
+function fbLoad() {
+  if (!FB_CONFIG) return Promise.reject(new Error('no config'));
+  if (fbP) return fbP;
+  fbP = (async () => {
+    const [a, au, fs] = await Promise.all([import(FB_SDK + 'firebase-app.js'), import(FB_SDK + 'firebase-auth.js'), import(FB_SDK + 'firebase-firestore.js')]);
+    const app = a.getApps().length ? a.getApp() : a.initializeApp(FB_CONFIG);
+    fb = {au, fs, auth: au.getAuth(app), db: fs.getFirestore(app)};
+    return fb;
+  })();
+  fbP.catch(() => { fbP = null; });
+  return fbP;
+}
+async function fbUser() {
+  const f = await fbLoad();
+  await f.auth.authStateReady();
+  if (!f.auth.currentUser) await f.au.signInAnonymously(f.auth);
+  return f.auth.currentUser;
+}
+const myVotes = JSON.parse(localStorage.getItem('toilet.myv') || '{}');
+const tsMs = t => t && t.toMillis ? t.toMillis() : 0;
+function ago(ms) {
+  if (!ms) return '';
+  const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
+  if (m < 60) return m <= 1 ? '방금' : m + '분 전';
+  const h = Math.round(m / 60); if (h < 24) return h + '시간 전';
+  const d = Math.round(h / 24); if (d < 31) return d + '일 전';
+  return Math.round(d / 30) + '달 전';
+}
+
+// 앱을 열 때 모든 곳의 투표 수를 한 번 받아 온다 (목록 표시용)
+async function loadVotes() {
+  try {
+    const {fs, db} = await fbLoad();
+    const snap = await fs.getDocs(fs.collection(db, 'places'));
+    snap.forEach(d => { VOTES[d.id] = d.data(); });
+    refresh();
+    if (cur && $('#cm')) cmRender(cur);
+  } catch (e) { /* 오프라인이면 표시 없이 그대로 */ }
+}
+
+// 목록 한 줄 끝에 붙는 표시
+function cmBadge(it) {
+  const v = VOTES[pid(it)];
+  if (!v || v.y + v.n < BADGE_MIN) return '';
+  const r = Math.round(v.y / (v.y + v.n) * 100);
+  return r >= 50 ? ` · <span class="open"><i class="ti ti-circle-check"></i> 있어요 ${r}%</span>`
+                 : ` · <span class="closed"><i class="ti ti-alert-triangle"></i> 없어요 ${100 - r}%</span>`;
+}
+
+// 상세 화면 안의 확인 칸 + 사진 칸
+function cmRender(it) {
+  const box = $('#cm'); if (!box || !FB_CONFIG) return;
+  const id = pid(it), v = VOTES[id] || {y: 0, n: 0}, tot = v.y + v.n, mine = myVotes[id];
+  const r = tot ? Math.round(v.y / tot * 100) : 0;
+  box.innerHTML = `
+    <div class="lbl">여기 화장실 있었나요?</div>
+    <div class="group mb cmv">
+      <div class="vbtns">
+        <button class="vb ${mine === 'y' ? 'on y' : ''}" data-v="y"><i class="ti ti-check"></i>있어요</button>
+        <button class="vb ${mine === 'n' ? 'on n' : ''}" data-v="n"><i class="ti ti-x"></i>없어요</button>
+      </div>
+      ${tot ? `<div class="vbar"><div style="width:${r}%"></div></div>
+        <div class="vcnt"><span>있어요 ${v.y}명 (${r}%)</span><span>없어요 ${v.n}명</span></div>
+        ${v.t ? `<div class="vlast">마지막 확인: ${ago(tsMs(v.t))}</div>` : ''}`
+      : `<div class="vlast">아직 아무도 확인하지 않았어요.<br>다녀오셨다면 알려 주세요!</div>`}
+    </div>
+    <div class="lbl">사진 인증 <span id="phn"></span></div>
+    <div class="group cmp"><div class="phs" id="phs">
+      <label class="addph"><input type="file" accept="image/*" id="phIn" hidden><i class="ti ti-camera-plus"></i><span>올리기</span></label>
+    </div></div>
+    <div class="phnote">화장실 입구나 표지판을 찍어 주세요.<br>사람 얼굴은 나오지 않게 해 주세요.</div>`;
+  box.querySelectorAll('.vb').forEach(b => b.onclick = () => vote(it, b.dataset.v));
+  $('#phIn').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) upload(it, f); };
+  loadPhotos(it);
+}
+
+async function vote(it, v) {
+  const id = pid(it);
+  if (myVotes[id] === v) { toast('이미 눌렀어요.<br>바꾸려면 반대쪽을 누르세요.'); return; }
+  document.querySelectorAll('.vb').forEach(b => b.disabled = true);
+  try {
+    const u = await fbUser(), {fs, db} = fb;
+    const pref = fs.doc(db, 'places', id), vref = fs.doc(db, 'places', id, 'votes', u.uid);
+    const res = await fs.runTransaction(db, async tx => {
+      const ps = await tx.get(pref), vs = await tx.get(vref);
+      const before = vs.exists() ? vs.data().v : 'x';
+      if (before === v) return ps.exists() ? ps.data() : null;
+      const y = (ps.exists() ? ps.data().y : 0) + (v === 'y') - (before === 'y');
+      const n = (ps.exists() ? ps.data().n : 0) + (v === 'n') - (before === 'n');
+      tx.set(pref, {y, n, t: fs.serverTimestamp()});
+      tx.set(vref, {v, t: fs.serverTimestamp()});
+      return {y, n, t: {toMillis: () => Date.now()}};
+    });
+    if (res) VOTES[id] = res;
+    myVotes[id] = v; localStorage.setItem('toilet.myv', JSON.stringify(myVotes));
+    toast(v === 'y' ? '알려 주셔서 고마워요!' : '알려 주셔서 고마워요.<br>다른 분들께 큰 도움이 돼요.');
+    refresh();
+  } catch (e) {
+    console.error(e); toast('지금은 저장하지 못했어요.<br>잠시 후 다시 눌러 주세요.');
+  }
+  if (cur === it) cmRender(it);
+}
+
+let phCache = {};
+async function loadPhotos(it) {
+  const id = pid(it), wrap = $('#phs'); if (!wrap) return;
+  try {
+    const {fs, db} = await fbLoad();
+    const q = fs.query(fs.collection(db, 'places', id, 'thumbs'), fs.orderBy('t', 'desc'), fs.limit(24));
+    const snap = await fs.getDocs(q);
+    if (cur !== it || !$('#phs')) return;
+    const list = []; snap.forEach(d => { const x = d.data(); if ((x.rep || 0) < HIDE_AT) list.push({id: d.id, ...x}); });
+    phCache[id] = list;
+    $('#phn').textContent = list.length ? list.length + '장' : '';
+    wrap.querySelectorAll('.ph').forEach(e => e.remove());
+    const add = wrap.querySelector('.addph');
+    list.forEach((p, i) => {
+      const b = document.createElement('button'); b.className = 'ph';
+      b.innerHTML = `<img src="${p.d}" alt="사진 ${i + 1}">`;
+      b.onclick = () => viewPhoto(it, p);
+      wrap.insertBefore(b, add);
+    });
+  } catch (e) { /* 오프라인 */ }
+}
+
+function loadImg(file) {
+  return new Promise((ok, no) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => { ok(im); URL.revokeObjectURL(u); }; im.onerror = no; im.src = u; });
+}
+function shrink(im, max, q, limit) {
+  const s = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+  const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
+  c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+  let d = c.toDataURL('image/jpeg', q);
+  while (d.length > limit && q > 0.25) { q -= 0.1; d = c.toDataURL('image/jpeg', q); }
+  return d;
+}
+async function upload(it, file) {
+  const add = document.querySelector('.addph');
+  if (add) { add.classList.add('busy'); add.querySelector('span').textContent = '올리는 중'; }
+  try {
+    const im = await loadImg(file);
+    const full = shrink(im, 1280, 0.72, 480000), th = shrink(im, 240, 0.65, 45000);
+    const u = await fbUser(), {fs, db} = fb, id = pid(it);
+    const tref = fs.doc(fs.collection(db, 'places', id, 'thumbs'));
+    const b = fs.writeBatch(db);
+    b.set(tref, {d: th, uid: u.uid, t: fs.serverTimestamp(), rep: 0});
+    b.set(fs.doc(db, 'places', id, 'full', tref.id), {d: full, uid: u.uid, t: fs.serverTimestamp()});
+    await b.commit();
+    toast('사진을 올렸어요. 고마워요!');
+  } catch (e) {
+    console.error(e); toast('사진을 올리지 못했어요.<br>잠시 후 다시 해 주세요.');
+  }
+  if (cur === it) cmRender(it);
+}
+
+// 사진 크게 보기 + 신고 / 내 사진 지우기
+async function viewPhoto(it, p) {
+  const v = $('#viewer');
+  v.innerHTML = `<img src="${p.d}" alt=""><div class="vtools">
+    <button id="vClose"><i class="ti ti-x"></i>닫기</button><button id="vAct"></button></div>`;
+  v.classList.add('show');
+  $('#vClose').onclick = () => v.classList.remove('show');
+  v.onclick = e => { if (e.target === v) v.classList.remove('show'); };
+  const act = $('#vAct');
+  let me = null;
+  try { me = (await fbLoad()).auth.currentUser; } catch (e) {}
+  const mine = me && me.uid === p.uid;
+  act.innerHTML = mine ? '<i class="ti ti-trash"></i>지우기' : '<i class="ti ti-flag"></i>신고';
+  let armed = false;
+  act.onclick = async () => {
+    if (!armed) { armed = true; act.innerHTML = mine ? '한 번 더 누르면 지워져요' : '한 번 더 누르면 신고돼요'; return; }
+    act.disabled = true;
+    try { mine ? await delPhoto(it, p) : await report(it, p); v.classList.remove('show'); }
+    catch (e) { console.error(e); toast('지금은 처리하지 못했어요.'); act.disabled = false; }
+  };
+  try {   // 큰 그림 받아서 바꿔 끼우기
+    const {fs, db} = await fbLoad();
+    const s = await fs.getDoc(fs.doc(db, 'places', pid(it), 'full', p.id));
+    if (s.exists() && v.classList.contains('show')) v.querySelector('img').src = s.data().d;
+  } catch (e) {}
+}
+async function report(it, p) {
+  const u = await fbUser(), {fs, db} = fb, id = pid(it);
+  const tref = fs.doc(db, 'places', id, 'thumbs', p.id), rref = fs.doc(db, 'places', id, 'thumbs', p.id, 'reports', u.uid);
+  const done = await fs.runTransaction(db, async tx => {
+    const r = await tx.get(rref); if (r.exists()) return false;
+    const t = await tx.get(tref); if (!t.exists()) return false;
+    tx.update(tref, {rep: (t.data().rep || 0) + 1});
+    tx.set(rref, {t: fs.serverTimestamp()});
+    return true;
+  });
+  toast(done ? '신고했어요.<br>신고가 3번 쌓이면 사진이 숨겨져요.' : '이미 신고한 사진이에요.');
+  if (cur === it) loadPhotos(it);
+}
+async function delPhoto(it, p) {
+  const {fs, db} = fb, id = pid(it);
+  const b = fs.writeBatch(db);
+  b.delete(fs.doc(db, 'places', id, 'thumbs', p.id));
+  b.delete(fs.doc(db, 'places', id, 'full', p.id));
+  await b.commit();
+  toast('사진을 지웠어요.');
+  if (cur === it) loadPhotos(it);
+}
+
+if (FB_CONFIG) loadVotes();

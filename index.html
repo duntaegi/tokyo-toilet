@@ -149,6 +149,32 @@ body.full #chips{display:none}
   background:rgba(30,30,30,.9);color:#fff;font-size:14px;line-height:1.45;padding:10px 16px;border-radius:12px;text-align:center;
   opacity:0;pointer-events:none;transition:opacity .25s}
 #toast.show{opacity:1}
+/* 있어요/없어요 투표, 사진 인증 */
+.cmv{padding:12px}
+.vbtns{display:flex;gap:8px}
+.vb{flex:1;height:44px;border-radius:12px;background:var(--fill);display:flex;align-items:center;justify-content:center;gap:6px;font-size:15px;font-weight:600}
+.vb.on.y{background:var(--green);color:#fff}.vb.on.n{background:var(--red);color:#fff}
+.vb:disabled{opacity:.6}
+.vbar{margin-top:12px;height:8px;border-radius:4px;background:var(--red);overflow:hidden}
+.vbar div{height:100%;background:var(--green)}
+.vcnt{display:flex;justify-content:space-between;font-size:13px;color:var(--sub);margin-top:6px}
+.vlast{font-size:13px;color:var(--muted);margin-top:6px;line-height:1.5}
+.vbtns+.vlast{margin-top:10px;text-align:center}
+.cmp{padding:12px}
+.phs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.phs::-webkit-scrollbar{display:none}
+.ph,.addph{flex-shrink:0;width:66px;height:66px;border-radius:10px;overflow:hidden}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.addph{border:1.5px dashed rgba(127,127,127,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--blue);font-size:12px;cursor:pointer}
+.addph i{font-size:22px}
+.addph.busy{opacity:.6;pointer-events:none}
+.phnote{font-size:12px;color:var(--muted);margin:8px 32px 20px;line-height:1.5}
+#viewer{position:fixed;inset:0;z-index:960;background:rgba(0,0,0,.92);display:none;flex-direction:column;align-items:center;justify-content:center;padding:calc(var(--st) + 16px) 12px calc(var(--sb) + 16px)}
+#viewer.show{display:flex}
+#viewer img{max-width:100%;max-height:calc(100% - 70px);border-radius:10px;object-fit:contain}
+.vtools{display:flex;gap:10px;margin-top:16px}
+.vtools button{height:42px;padding:0 18px;border-radius:21px;background:rgba(255,255,255,.16);color:#fff;display:flex;align-items:center;gap:6px;font-size:15px}
+
 @media (min-width:700px){#sheet,#top{max-width:420px}#sheet{left:12px;bottom:12px;border-radius:16px}}
 @media (min-width:700px){.maplibregl-ctrl-bottom-left{left:444px}}
 </style>
@@ -185,11 +211,13 @@ body.full #chips{display:none}
 
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toast"></div>
+<div id="viewer"></div>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="data.js"></script>
+<script src="firebase-config.js"></script>
 <script>
-const APP_VER = 'v11';
+const APP_VER = 'v12';
 const $ = s => document.querySelector(s);
 
 /* ---------- 데이터 ---------- */
@@ -399,6 +427,7 @@ function tags(it) {
   }
   let s = t.join(' · ');
   if (st && st.t) s += ` · <span class="${st.c}">${st.t}</span>`;
+  if (window.cmBadge) s += cmBadge(it);
   return s;
 }
 function refresh() {
@@ -578,12 +607,14 @@ function openDetail(it, fromMap) {
         <b><i class="ti ti-walk"></i> ${walkMin(d)}분</b><span>${fmtDist(d)} · 길안내</span></a>
       ${st ? `<div class="act"><b class="${st.c}">${st.big}</b><span>${st.small}</span></div>` : ''}
     </div>
+    <div id="cm"></div>
     ${isToilet(it) && !(it.f & F.GEN) ? `<div class="lbl">시설</div>${fac.length ? `<div class="fac">${fac.map(f => `<div class="fa"><i class="ti ${f[0]}"></i>${f[1]}</div>`).join('')}</div>`
       : `<div class="nofac">등록된 시설 정보가 아직 없어요</div>`}` : ''}
     ${info.length ? `<div class="lbl">알아두기</div><div class="group mb">${info.map(x => `<div class="li"><div class="sq" style="background:${x[1]}"><i class="ti ${x[0]}"></i></div><div>${x[2]}</div></div>`).join('')}</div>` : ''}
     ${it.k === 1 || it.k === 2 ? PHRASE : ''}
     <a class="report" href="https://www.openstreetmap.org/note/new#map=19/${it.lat}/${it.lon}" target="_blank" rel="noopener">정보가 틀렸나요?</a>`;
   $('#xBtn').onclick = closeDetail;
+  if (window.cmRender) cmRender(it);
   $('#listPane').hidden = true; $('#detailPane').hidden = false;
   $('#detail').scrollTop = 0;
   setMode('detail');
@@ -671,5 +702,6 @@ if (document.fonts) document.fonts.ready.then(() => { if (mode === 'peek') setMo
 if (navigator.permissions) navigator.permissions.query({name: 'geolocation'}).then(r => { if (r.state === 'granted') locate(true, true); }).catch(() => {});
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 </script>
+<script src="community.js"></script>
 </body>
 </html>
