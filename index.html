@@ -186,7 +186,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="data.js"></script>
 <script>
-const APP_VER = 'v6';
+const APP_VER = 'v7';
 const $ = s => document.querySelector(s);
 
 /* ---------- 데이터 ---------- */
@@ -565,7 +565,7 @@ function openDetail(it, fromMap) {
     <div class="acts">
       <a class="act go" href="https://www.google.com/maps/dir/?api=1&destination=${it.lat},${it.lon}&travelmode=walking" target="_blank" rel="noopener">
         <b><i class="ti ti-walk"></i> ${walkMin(d)}분</b><span>${fmtDist(d)} · 길안내</span></a>
-      <div class="act"><b class="${st ? st.c : ''}">${st ? st.big : '시간 정보 없음'}</b><span>${st ? st.small : '현지에서 확인'}</span></div>
+      ${st ? `<div class="act"><b class="${st.c}">${st.big}</b><span>${st.small}</span></div>` : ''}
     </div>
     ${isToilet(it) ? `<div class="lbl">시설</div>${fac.length ? `<div class="fac">${fac.map(f => `<div class="fa"><i class="ti ${f[0]}"></i>${f[1]}</div>`).join('')}</div>`
       : `<div class="nofac">등록된 시설 정보가 아직 없어요</div>`}` : ''}
