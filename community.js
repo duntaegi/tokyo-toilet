@@ -10,6 +10,8 @@ const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const HIDE_AT = 3;               // 신고가 이만큼 쌓이면 사진을 숨긴다
 const BADGE_MIN = 3;             // 이만큼 눌러야 목록에 표시가 붙는다
 const VOTES = {};                // pid -> {y, n, t}
+// 관리자가 '실제로 없음'으로 없앤 핀. 오프라인에서도 쓰도록 폰에 저장해 둔다
+window.REMOVED = new Set(JSON.parse(localStorage.getItem('toilet.removed') || '[]'));
 let fbP = null, fb = null;
 
 const pid = it => 'tcms'[it.k] + '_' + it.lat.toFixed(5) + '_' + it.lon.toFixed(5);
@@ -64,8 +66,11 @@ function ago(ms) {
 async function loadVotes() {
   try {
     const {fs, db} = await fbLoad();
-    const snap = await fs.getDocs(fs.collection(db, 'places'));
+    const [snap, rm] = await Promise.all([fs.getDocs(fs.collection(db, 'places')), fs.getDocs(fs.collection(db, 'removed'))]);
     snap.forEach(d => { VOTES[d.id] = d.data(); });
+    const ids = []; rm.forEach(d => ids.push(d.id));
+    REMOVED = new Set(ids); localStorage.setItem('toilet.removed', JSON.stringify(ids));
+    drawMarkers();
     refresh();
     if (cur && $('#cm')) cmRender(cur);
   } catch (e) { /* 오프라인이면 표시 없이 그대로 */ }

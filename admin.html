@@ -22,7 +22,7 @@ h1{font-size:28px;margin:4px 4px 14px;letter-spacing:-.4px}
 .stat{background:var(--card);border-radius:12px;padding:12px 14px}
 .stat b{display:block;font-size:24px}.stat span{font-size:12px;color:var(--sub)}
 .seg{display:flex;background:var(--fill);border-radius:9px;padding:2px;margin-bottom:14px}
-.seg button{flex:1;height:32px;border-radius:7px;font-size:14px}
+.seg button{flex:1;height:32px;border-radius:7px;font-size:13px;white-space:nowrap}
 .seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600}
 .list{background:var(--card);border-radius:12px;overflow:hidden}
 .item{display:flex;gap:12px;padding:12px 14px;align-items:center}
@@ -54,7 +54,7 @@ h1{font-size:28px;margin:4px 4px 14px;letter-spacing:-.4px}
       <div class="stat"><b id="sPl">-</b><span>투표받은 곳</span></div>
       <div class="stat"><b id="sFx">-</b><span>수정 요청</span></div>
     </div>
-    <div class="seg"><button data-t="ph" class="on">사진</button><button data-t="vo">투표</button><button data-t="fx">수정 요청</button></div>
+    <div class="seg"><button data-t="ph" class="on">사진</button><button data-t="vo">투표</button><button data-t="fx">수정 요청</button><button data-t="rm">없앤 핀</button></div>
     <div class="list" id="list"></div>
   </div>
 </div>
@@ -100,13 +100,14 @@ au.onAuthStateChanged(auth, u => {
 });
 function alertMsg(t) { $('#msg').hidden = false; $('#msg').textContent = t; }
 
-let tab = 'ph', PH = [], PL = [], FX = [], BL = new Set();
+let tab = 'ph', PH = [], PL = [], FX = [], BL = new Set(), RM = [];
 const FXK = {none: '화장실이 없어요', closed: '문이 닫혀 있었어요', place: '위치가 달라요', etc: '그 밖의 문제'};
 document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
   tab = b.dataset.t; document.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b)); render();
 });
 async function load() {
-  const [ps, pl, fx, bl] = await Promise.all([fs.getDocs(fs.collectionGroup(db, 'thumbs')), fs.getDocs(fs.collection(db, 'places')), fs.getDocs(fs.collectionGroup(db, 'fixes')), fs.getDocs(fs.collection(db, 'blocked'))]);
+  const [ps, pl, fx, bl, rm] = await Promise.all([fs.getDocs(fs.collectionGroup(db, 'thumbs')), fs.getDocs(fs.collection(db, 'places')), fs.getDocs(fs.collectionGroup(db, 'fixes')), fs.getDocs(fs.collection(db, 'blocked')), fs.getDocs(fs.collection(db, 'removed'))]);
+  RM = []; rm.forEach(d => RM.push({id: d.id, ...d.data()})); RM.sort((x, y) => (y.t?.toMillis?.() || 0) - (x.t?.toMillis?.() || 0));
   BL = new Set(); bl.forEach(d => BL.add(d.id));
   FX = []; fx.forEach(d => FX.push({ref: d.ref, pid: d.ref.parent.parent.id, ...d.data()}));
   FX.sort((x, y) => (y.t?.toMillis?.() || 0) - (x.t?.toMillis?.() || 0));
@@ -130,6 +131,12 @@ function render() {
       <div class="a">${p.rep >= 3 ? `<button class="btn grn" data-act="show" data-i="${i}">다시 보이기</button>` : `<button class="btn" data-act="hide" data-i="${i}">숨기기</button>`}
         <button class="btn red" data-act="del" data-i="${i}">지우기</button>
         ${BL.has(p.uid) ? `<button class="btn" data-act="unblock" data-u="${p.uid}">차단 풀기</button>` : `<button class="btn red" data-act="block" data-u="${p.uid}">이 사람 차단</button>`}</div></div>`; }).join('');
+  } else if (tab === 'rm') {
+    if (!RM.length) { L.innerHTML = '<div class="empty">없앤 핀이 없어요.<br>수정 요청이나 투표 칸에서 \'핀 없애기\'를 누르면 여기에 모여요.</div>'; return; }
+    L.innerHTML = RM.map(r => { const pl = place(r.id); return `<div class="item">
+      <div class="m"><div class="t">${esc(pl.name)}</div>
+        <div class="s">${esc(pl.kind)} · ${when(r.t)} 없앰 <a href="${mapUrl(pl)}" target="_blank" rel="noopener" style="color:var(--blue);font-size:12px">지도</a></div></div>
+      <div class="a"><button class="btn grn" data-act="restore" data-p="${r.id}">되돌리기</button></div></div>`; }).join('');
   } else if (tab === 'fx') {
     if (!FX.length) { L.innerHTML = '<div class="empty">들어온 수정 요청이 없어요.</div>'; return; }
     L.innerHTML = FX.map((f, i) => { const pl = place(f.pid); return `<div class="item">
@@ -137,6 +144,7 @@ function render() {
         <div class="s">${esc(pl.kind)} · ${when(f.t)} <a href="${mapUrl(pl)}" target="_blank" rel="noopener" style="color:var(--blue);font-size:12px">지도</a><br>
         <span class="tag r">${esc(FXK[f.k] || f.k)}</span>${f.msg ? esc(f.msg) : ''}</div></div>
       <div class="a"><button class="btn grn" data-act="fxdone" data-i="${i}">확인함</button>
+        ${RM.some(r => r.id === f.pid) ? '<span class="tag">핀 없앰</span>' : `<button class="btn red" data-act="remove" data-p="${f.pid}">핀 없애기</button>`}
         ${BL.has(f.uid) ? `<button class="btn" data-act="unblock" data-u="${f.uid}">차단 풀기</button>` : `<button class="btn red" data-act="block" data-u="${f.uid}">이 사람 차단</button>`}</div></div>`; }).join('');
   } else {
     if (!PL.length) { L.innerHTML = '<div class="empty">아직 투표가 없어요.</div>'; return; }
@@ -145,7 +153,8 @@ function render() {
         <div class="s">${esc(pl.kind)} · 있어요 ${p.y} · 없어요 ${p.n} · ${when(p.t)}
         <a href="${mapUrl(pl)}" target="_blank" rel="noopener" style="color:var(--blue);font-size:12px">지도</a></div>
         <div class="bar"><div style="width:${r}%"></div></div></div>
-      <div class="a"><button class="btn red" data-act="reset" data-i="${i}">투표 지우기</button></div></div>`; }).join('');
+      <div class="a"><button class="btn red" data-act="reset" data-i="${i}">투표 지우기</button>
+        ${RM.some(r => r.id === p.id) ? '<span class="tag">핀 없앰</span>' : `<button class="btn red" data-act="remove" data-p="${p.id}">핀 없애기</button>`}</div></div>`; }).join('');
   }
 }
 // 지우기 같은 버튼은 한 번 더 눌러야 실행
@@ -165,6 +174,8 @@ $('#list').onclick = async e => {
       w.delete(p.ref); w.delete(fs.doc(db, 'places', p.pid, 'full', p.id)); await w.commit();
     }
     if (act === 'fxdone') await fs.deleteDoc(FX[i].ref);
+    if (act === 'remove') await fs.setDoc(fs.doc(db, 'removed', b.dataset.p), {t: fs.serverTimestamp()});
+    if (act === 'restore') await fs.deleteDoc(fs.doc(db, 'removed', b.dataset.p));
     if (act === 'block') await fs.setDoc(fs.doc(db, 'blocked', b.dataset.u), {t: fs.serverTimestamp()});
     if (act === 'unblock') await fs.deleteDoc(fs.doc(db, 'blocked', b.dataset.u));
     if (act === 'reset') {

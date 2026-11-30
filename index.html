@@ -230,7 +230,7 @@ body.full #chips{display:none}
 <script src="data.js"></script>
 <script src="firebase-config.js"></script>
 <script>
-const APP_VER = 'v16';
+const APP_VER = 'v17';
 const CONTACT = 'duntaegi@gmail.com';   // 문의 이메일 (스토어에도 같은 주소)
 const $ = s => document.querySelector(s);
 
@@ -295,6 +295,7 @@ function status(it) {
 /* ---------- 필터 ---------- */
 const filt = Object.assign({cvs: true, mart: true, park: true, station: true}, JSON.parse(localStorage.getItem('toilet.filt') || '{}'));
 function pass(it) {
+  if (window.REMOVED && REMOVED.size && REMOVED.has(it._pid || (it._pid = pid(it)))) return false;   // 관리자가 없앤 핀
   if (it.k === 1 && !filt.cvs) return false;
   if (it.k === 2 && !filt.mart) return false;
   if (it.k === 0 && !filt.park) return false;
