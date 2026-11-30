@@ -6,6 +6,8 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
     function signedIn() { return request.auth != null; }
+    // 관리자가 차단한 기기는 투표·사진·신고·수정 요청을 쓸 수 없다
+    function notBlocked() { return !exists(/databases/$(db)/documents/blocked/$(request.auth.uid)); }
     function isAdmin() {
       return signedIn() && request.auth.token.email == 'duntaegi@gmail.com' && request.auth.token.email_verified == true;
     }
@@ -33,7 +35,7 @@ service cloud.firestore {
       match /votes/{uid} {
         allow get: if signedIn() && (uid == request.auth.uid || isAdmin());
         allow list: if isAdmin();
-        allow create, update: if signedIn() && uid == request.auth.uid
+        allow create, update: if signedIn() && notBlocked() && uid == request.auth.uid
           && request.resource.data.keys().hasOnly(['v', 't'])
           && request.resource.data.v in ['y', 'n']
           && request.resource.data.t == request.time
@@ -43,7 +45,7 @@ service cloud.firestore {
 
       match /thumbs/{ph} {
         allow read: if true;
-        allow create: if signedIn() && okPid(pid)
+        allow create: if signedIn() && notBlocked() && okPid(pid)
           && request.resource.data.keys().hasOnly(['d', 'uid', 't', 'rep'])
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.t == request.time
@@ -61,7 +63,7 @@ service cloud.firestore {
         match /reports/{uid} {
           allow get: if signedIn() && (uid == request.auth.uid || isAdmin());
           allow list: if isAdmin();
-          allow create: if signedIn() && uid == request.auth.uid
+          allow create: if signedIn() && notBlocked() && uid == request.auth.uid
             && request.resource.data.keys().hasOnly(['t']) && request.resource.data.t == request.time;
           allow delete: if isAdmin();
         }
@@ -70,7 +72,7 @@ service cloud.firestore {
       // 정보가 틀렸나요? 알려 주기: 누구나 쓰기, 관리자만 읽기/지우기
       match /fixes/{fx} {
         allow read, delete: if isAdmin();
-        allow create: if signedIn() && okPid(pid)
+        allow create: if signedIn() && notBlocked() && okPid(pid)
           && request.resource.data.keys().hasOnly(['k', 'msg', 'uid', 't'])
           && request.resource.data.k in ['none', 'closed', 'place', 'etc']
           && request.resource.data.msg is string && request.resource.data.msg.size() <= 200
@@ -80,7 +82,7 @@ service cloud.firestore {
 
       match /full/{ph} {
         allow read: if true;
-        allow create: if signedIn() && okPid(pid)
+        allow create: if signedIn() && notBlocked() && okPid(pid)
           && request.resource.data.keys().hasOnly(['d', 'uid', 't'])
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.t == request.time
@@ -89,6 +91,8 @@ service cloud.firestore {
         allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
       }
     }
+
+    match /blocked/{uid} { allow read, write: if isAdmin(); }
 
     // 관리자 페이지: 모든 사진/신고 한꺼번에 보기
     match /{path=**}/thumbs/{ph} { allow read: if true; }

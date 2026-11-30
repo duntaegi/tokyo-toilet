@@ -1,7 +1,7 @@
 // 버전을 올리면 새로 받아요
-const VERSION = 'toilet-v14';
+const VERSION = 'toilet-v15';
 const TILES = 'toilet-tiles';
-const CORE = ['./', 'index.html', 'data.js', 'community.js', 'firebase-config.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const CORE = ['./', 'index.html', 'data.js', 'community.js', 'firebase-config.js', 'terms.html', 'privacy.html', 'legal.css', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));

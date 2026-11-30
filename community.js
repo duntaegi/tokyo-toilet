@@ -32,6 +32,24 @@ async function fbUser() {
   return f.auth.currentUser;
 }
 const myVotes = JSON.parse(localStorage.getItem('toilet.myv') || '{}');
+const hiddenUids = JSON.parse(localStorage.getItem('toilet.hide') || '[]');   // '이 사람 사진 안 보기'
+const TOS_KEY = 'toilet.tos.20261201';
+
+// 처음 사진을 올릴 때 한 번 보여 주는 규칙
+function askTos(then) {
+  $('#modalBox').innerHTML = `<h3>사진 올리기 전에</h3>
+    <p>올린 사진은 모든 이용자에게 공개돼요.<br>아래 규칙을 지켜주세요.</p>
+    <div class="group">
+      <div class="li"><div class="sq" style="background:var(--green)"><i class="ti ti-check"></i></div><div>화장실 입구, 표지판, 안내판처럼<br>화장실이 있다는 걸 보여 주는 사진</div></div>
+      <div class="li"><div class="sq" style="background:var(--red)"><i class="ti ti-x"></i></div><div>화장실 안쪽, 칸 안,<br>사람 얼굴이나 몸이 나오는 사진</div></div>
+      <div class="li"><div class="sq" style="background:var(--red)"><i class="ti ti-x"></i></div><div>음란하거나 불쾌한 사진, 광고,<br>남의 저작물</div></div>
+    </div>
+    <p>규칙을 어긴 사진은 지워지고,<br>그 기기는 더 이상 올릴 수 없게 될 수 있어요.<br><a href="terms.html" target="_blank" rel="noopener">이용약관 전체 보기</a></p>
+    <div class="fixbtns"><button class="fb2" id="tosNo">취소</button><button class="fb1" id="tosOk">동의하고 올리기</button></div>`;
+  $('#modal').classList.add('show');
+  $('#tosNo').onclick = () => $('#modal').classList.remove('show');
+  $('#tosOk').onclick = () => { localStorage.setItem(TOS_KEY, '1'); $('#modal').classList.remove('show'); then(); };
+}
 const tsMs = t => t && t.toMillis ? t.toMillis() : 0;
 function ago(ms) {
   if (!ms) return '';
@@ -86,6 +104,10 @@ function cmRender(it) {
     <div class="phnote">화장실 입구나 표지판을 찍어주세요.<br>사람 얼굴은 나오지 않게 해주세요.</div>`;
   box.querySelectorAll('.vb').forEach(b => b.onclick = () => vote(it, b.dataset.v));
   $('#phIn').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) upload(it, f); };
+  box.querySelector('.addph').addEventListener('click', e => {
+    if (localStorage.getItem(TOS_KEY)) return;          // 이미 동의했으면 바로 사진 고르기
+    e.preventDefault(); askTos(() => $('#phIn') && $('#phIn').click());
+  });
   loadPhotos(it);
   fixRender(it);
 }
@@ -125,7 +147,7 @@ async function loadPhotos(it) {
     const q = fs.query(fs.collection(db, 'places', id, 'thumbs'), fs.orderBy('t', 'desc'), fs.limit(24));
     const snap = await fs.getDocs(q);
     if (cur !== it || !$('#phs')) return;
-    const list = []; snap.forEach(d => { const x = d.data(); if ((x.rep || 0) < HIDE_AT) list.push({id: d.id, ...x}); });
+    const list = []; snap.forEach(d => { const x = d.data(); if ((x.rep || 0) < HIDE_AT && !hiddenUids.includes(x.uid)) list.push({id: d.id, ...x}); });
     phCache[id] = list;
     $('#phn').textContent = list.length ? list.length + '장' : '';
     wrap.querySelectorAll('.ph').forEach(e => e.remove());
@@ -173,7 +195,7 @@ async function upload(it, file) {
 async function viewPhoto(it, p) {
   const v = $('#viewer');
   v.innerHTML = `<img src="${p.d}" alt=""><div class="vtools">
-    <button id="vClose"><i class="ti ti-x"></i>닫기</button><button id="vAct"></button></div>`;
+    <button id="vClose"><i class="ti ti-x"></i>닫기</button><button id="vAct"></button><button id="vHide" hidden><i class="ti ti-eye-off"></i>이 사람 안 보기</button></div>`;
   v.classList.add('show');
   $('#vClose').onclick = () => v.classList.remove('show');
   v.onclick = e => { if (e.target === v) v.classList.remove('show'); };
@@ -182,6 +204,14 @@ async function viewPhoto(it, p) {
   try { me = (await fbLoad()).auth.currentUser; } catch (e) {}
   const mine = me && me.uid === p.uid;
   act.innerHTML = mine ? '<i class="ti ti-trash"></i>지우기' : '<i class="ti ti-flag"></i>신고';
+  if (!mine) {
+    const h = $('#vHide'); h.hidden = false;
+    h.onclick = () => {
+      hiddenUids.push(p.uid); localStorage.setItem('toilet.hide', JSON.stringify(hiddenUids));
+      v.classList.remove('show'); toast('이 사람이 올린 사진은<br>이제 보이지 않아요.');
+      if (cur === it) loadPhotos(it);
+    };
+  }
   let armed = false;
   act.onclick = async () => {
     if (!armed) { armed = true; act.innerHTML = mine ? '한 번 더 누르면 지워져요' : '한 번 더 누르면 신고돼요'; return; }

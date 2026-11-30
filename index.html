@@ -230,7 +230,8 @@ body.full #chips{display:none}
 <script src="data.js"></script>
 <script src="firebase-config.js"></script>
 <script>
-const APP_VER = 'v14';
+const APP_VER = 'v15';
+const CONTACT = 'duntaegi@gmail.com';   // 문의 이메일 (스토어에도 같은 주소)
 const $ = s => document.querySelector(s);
 
 /* ---------- 데이터 ---------- */
@@ -699,6 +700,7 @@ $('#infoBtn').onclick = () => {
     <div class="li"><div class="sq" style="background:#8E8E93"><i class="ti ti-walk"></i></div><div>걸리는 시간은 직선거리로<br>어림한 값이라 실제와 조금 달라요.</div></div></div>
     <p style="text-align:center">장소 정보는 OpenStreetMap 기여자들이<br>모은 자료예요(${esc(window.DATA_DATE)} 기준).<br>없어졌거나 틀린 곳이 있을 수 있어요.</p>
     <p style="text-align:center">지도: © OpenFreeMap, © OpenMapTiles,<br>© OpenStreetMap</p>
+    <p style="text-align:center">문의: <a href="mailto:${CONTACT}">${CONTACT}</a><br><a href="terms.html" target="_blank" rel="noopener">이용약관</a> · <a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a></p>
     <p style="text-align:center;color:var(--muted)">${APP_VER}</p>`;
   $('#modal').classList.add('show');
 };
