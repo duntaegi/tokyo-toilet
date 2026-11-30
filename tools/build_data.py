@@ -360,15 +360,27 @@ for r in toilets:
             if not r['ja']: r['ja'] = p['name']
 
 # 역 정보 붙이기
+# 공중화장실을 '지하철 역' 과 '공원 근처'(공원, 길가 등 나머지) 로 나눈다
+def neg_level(lv):
+    try: return float(str(lv).split(';')[0]) < 0
+    except ValueError: return False
+nst = 0
 for r in toilets:
     i, d = nearest_station(r['lat'], r['lon'])
     r['s'] = i if d < 1500 else -1
+    if r['k'] != 't': continue
+    gate = r['f'] & (512 | 1024) or re.search(r'駅|改札', r['ja'] or '')
+    if gate or (not r.get('park') and (d <= 120 or (neg_level(r['lv']) and d <= 300))):
+        r['k'] = 's'; nst += 1
+        st = stations[i]
+        r['ko'] = (st['ko'] or st['ja']) + '역 화장실'
+skipped['역 화장실로 분류'] = nst
 
 # 압축된 형태로 쓰기
 st_out = [[s['ko'], s['ja'], s['en'], round(s['lat'], 5), round(s['lon'], 5)] for s in stations]
 pl_out = []
 for r in toilets:
-    row = [{'t': 0, 'c': 1, 'm': 2}[r['k']], round(r['lat'], 5), round(r['lon'], 5), r['f'], r['s'], r['ja']]
+    row = [{'t': 0, 'c': 1, 'm': 2, 's': 3}[r['k']], round(r['lat'], 5), round(r['lon'], 5), r['f'], r['s'], r['ja']]
     extra = [r.get('ko', ''), r['h'] if r['h'] is not None else 0, r['lv']]
     while extra and extra[-1] in ('', 0, None): extra.pop()
     pl_out.append(row + extra if extra else row)
@@ -382,5 +394,5 @@ with open(OUT, 'w', encoding='utf-8') as fp:
     fp.write('window.P=%s;\n' % json.dumps(pl_out, ensure_ascii=False, separators=(',', ':')))
 
 print('역', len(stations), '(한국어 이름', sum(1 for s in stations if s['ko']), ', 그중 로마자에서 자동 변환', auto, ')')
-print('화장실', sum(1 for r in toilets if r['k'] == 't'), '편의점', sum(1 for r in toilets if r['k'] == 'c'), '마트', sum(1 for r in toilets if r['k'] == 'm'), '(이름 모르는 마트', sum(1 for r in toilets if r['k'] == 'm' and not r['ko']), ')')
+print('공원 근처', sum(1 for r in toilets if r['k'] == 't'), '역', sum(1 for r in toilets if r['k'] == 's'), '편의점', sum(1 for r in toilets if r['k'] == 'c'), '마트', sum(1 for r in toilets if r['k'] == 'm'), '(이름 모르는 마트', sum(1 for r in toilets if r['k'] == 'm' and not r['ko']), ')')
 print('뺀 것', skipped, '파일 크기', os.path.getsize(OUT)//1024, 'KB')
