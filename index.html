@@ -122,7 +122,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .phrase .p2{font-size:21px;font-weight:600;margin:7px 0 3px;line-height:1.35}
 .phrase .p3{font-size:13px;color:var(--muted)}
 .mb{margin-bottom:20px}
-.report{display:block;margin:2px auto 0;padding:8px;font-size:14px;color:var(--blue);text-align:center;text-decoration:none}
+.report{display:block;margin:2px auto 0;padding:8px 8px 16px;font-size:14px;color:var(--blue);text-align:center;text-decoration:none}
 .p2,.dja{font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo",sans-serif}
 
 /* 마커 */
@@ -149,6 +149,19 @@ body.full #chips{display:none}
   background:rgba(30,30,30,.9);color:#fff;font-size:14px;line-height:1.45;padding:10px 16px;border-radius:12px;text-align:center;
   opacity:0;pointer-events:none;transition:opacity .25s}
 #toast.show{opacity:1}
+/* 정보가 틀렸나요? 알려 주기 */
+.fixf{padding:4px 0}
+.fo{display:flex;align-items:center;gap:12px;padding:11px 14px;font-size:15px;cursor:pointer}
+.fo+.fo{border-top:.5px solid var(--sep)}
+.fo input{width:20px;height:20px;margin:0;accent-color:var(--blue)}
+#fixMsg{display:block;width:calc(100% - 28px);margin:6px 14px 10px;border:0;border-radius:10px;background:var(--fill);padding:10px 12px;font:inherit;font-size:15px;color:var(--text);resize:none;outline:none}
+.fixerr{min-height:18px;margin:6px 32px 0;font-size:13px;color:var(--red)}
+.fixbtns{display:flex;gap:10px;padding:6px 16px 4px}
+.fixbtns button{flex:1;height:46px;border-radius:12px;font-size:16px;font-weight:600}
+.fb1{background:var(--blue);color:#fff}.fb2{background:var(--card)}
+.fb1:disabled{opacity:.6}
+.fixdone{margin:4px 16px 8px;padding:16px;border-radius:12px;background:var(--card);text-align:center;font-size:15px;line-height:1.5;color:var(--sub)}
+
 /* 있어요/없어요 투표, 사진 인증 */
 .cmv{padding:12px}
 .vbtns{display:flex;gap:8px}
@@ -217,7 +230,7 @@ body.full #chips{display:none}
 <script src="data.js"></script>
 <script src="firebase-config.js"></script>
 <script>
-const APP_VER = 'v12';
+const APP_VER = 'v13';
 const $ = s => document.querySelector(s);
 
 /* ---------- 데이터 ---------- */
@@ -607,12 +620,12 @@ function openDetail(it, fromMap) {
         <b><i class="ti ti-walk"></i> ${walkMin(d)}분</b><span>${fmtDist(d)} · 길안내</span></a>
       ${st ? `<div class="act"><b class="${st.c}">${st.big}</b><span>${st.small}</span></div>` : ''}
     </div>
+    ${info.length ? `<div class="lbl">알아두기</div><div class="group mb">${info.map(x => `<div class="li"><div class="sq" style="background:${x[1]}"><i class="ti ${x[0]}"></i></div><div>${x[2]}</div></div>`).join('')}</div>` : ''}
+    ${it.k === 1 || it.k === 2 ? PHRASE : ''}
     <div id="cm"></div>
     ${isToilet(it) && !(it.f & F.GEN) ? `<div class="lbl">시설</div>${fac.length ? `<div class="fac">${fac.map(f => `<div class="fa"><i class="ti ${f[0]}"></i>${f[1]}</div>`).join('')}</div>`
       : `<div class="nofac">등록된 시설 정보가 아직 없어요</div>`}` : ''}
-    ${info.length ? `<div class="lbl">알아두기</div><div class="group mb">${info.map(x => `<div class="li"><div class="sq" style="background:${x[1]}"><i class="ti ${x[0]}"></i></div><div>${x[2]}</div></div>`).join('')}</div>` : ''}
-    ${it.k === 1 || it.k === 2 ? PHRASE : ''}
-    <a class="report" href="https://www.openstreetmap.org/note/new#map=19/${it.lat}/${it.lon}" target="_blank" rel="noopener">정보가 틀렸나요?</a>`;
+    <div id="fix"></div>`;
   $('#xBtn').onclick = closeDetail;
   if (window.cmRender) cmRender(it);
   $('#listPane').hidden = true; $('#detailPane').hidden = false;

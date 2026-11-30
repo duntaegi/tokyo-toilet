@@ -18,7 +18,7 @@ h1{font-size:28px;margin:4px 4px 14px;letter-spacing:-.4px}
 .who{display:flex;align-items:center;justify-content:space-between;margin:0 4px 16px;font-size:14px;color:var(--sub)}
 .btn{height:36px;padding:0 14px;border-radius:18px;background:var(--fill);font-size:14px;display:inline-flex;align-items:center;gap:5px}
 .btn.pri{background:var(--blue);color:#fff}.btn.red{color:var(--red)}.btn.grn{color:var(--green)}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
 .stat{background:var(--card);border-radius:12px;padding:12px 14px}
 .stat b{display:block;font-size:24px}.stat span{font-size:12px;color:var(--sub)}
 .seg{display:flex;background:var(--fill);border-radius:9px;padding:2px;margin-bottom:14px}
@@ -52,8 +52,9 @@ h1{font-size:28px;margin:4px 4px 14px;letter-spacing:-.4px}
       <div class="stat"><b id="sPh">-</b><span>사진</span></div>
       <div class="stat"><b id="sRep">-</b><span>신고된 사진</span></div>
       <div class="stat"><b id="sPl">-</b><span>투표 받은 곳</span></div>
+      <div class="stat"><b id="sFx">-</b><span>수정 요청</span></div>
     </div>
-    <div class="seg"><button data-t="ph" class="on">사진</button><button data-t="vo">투표</button></div>
+    <div class="seg"><button data-t="ph" class="on">사진</button><button data-t="vo">투표</button><button data-t="fx">수정 요청</button></div>
     <div class="list" id="list"></div>
   </div>
 </div>
@@ -99,12 +100,16 @@ au.onAuthStateChanged(auth, u => {
 });
 function alertMsg(t) { $('#msg').hidden = false; $('#msg').textContent = t; }
 
-let tab = 'ph', PH = [], PL = [];
+let tab = 'ph', PH = [], PL = [], FX = [];
+const FXK = {none: '화장실이 없어요', closed: '문이 닫혀 있었어요', place: '위치가 달라요', etc: '그 밖의 문제'};
 document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
   tab = b.dataset.t; document.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b)); render();
 });
 async function load() {
-  const [ps, pl] = await Promise.all([fs.getDocs(fs.collectionGroup(db, 'thumbs')), fs.getDocs(fs.collection(db, 'places'))]);
+  const [ps, pl, fx] = await Promise.all([fs.getDocs(fs.collectionGroup(db, 'thumbs')), fs.getDocs(fs.collection(db, 'places')), fs.getDocs(fs.collectionGroup(db, 'fixes'))]);
+  FX = []; fx.forEach(d => FX.push({ref: d.ref, pid: d.ref.parent.parent.id, ...d.data()}));
+  FX.sort((x, y) => (y.t?.toMillis?.() || 0) - (x.t?.toMillis?.() || 0));
+  $('#sFx').textContent = FX.length;
   PH = []; ps.forEach(d => PH.push({ref: d.ref, id: d.id, pid: d.ref.parent.parent.id, ...d.data()}));
   PH.sort((x, y) => (y.rep || 0) - (x.rep || 0) || ((y.t?.toMillis?.() || 0) - (x.t?.toMillis?.() || 0)));
   PL = []; pl.forEach(d => PL.push({ref: d.ref, id: d.id, ...d.data()}));
@@ -123,6 +128,13 @@ function render() {
         <a href="${mapUrl(pl)}" target="_blank" rel="noopener" style="color:var(--blue);font-size:12px">지도</a></div></div>
       <div class="a">${p.rep >= 3 ? `<button class="btn grn" data-act="show" data-i="${i}">다시 보이기</button>` : `<button class="btn" data-act="hide" data-i="${i}">숨기기</button>`}
         <button class="btn red" data-act="del" data-i="${i}">지우기</button></div></div>`; }).join('');
+  } else if (tab === 'fx') {
+    if (!FX.length) { L.innerHTML = '<div class="empty">들어온 수정 요청이 없어요.</div>'; return; }
+    L.innerHTML = FX.map((f, i) => { const pl = place(f.pid); return `<div class="item">
+      <div class="m"><div class="t">${esc(pl.name)}</div>
+        <div class="s">${esc(pl.kind)} · ${when(f.t)} <a href="${mapUrl(pl)}" target="_blank" rel="noopener" style="color:var(--blue);font-size:12px">지도</a><br>
+        <span class="tag r">${esc(FXK[f.k] || f.k)}</span>${f.msg ? esc(f.msg) : ''}</div></div>
+      <div class="a"><button class="btn grn" data-act="fxdone" data-i="${i}">확인함</button></div></div>`; }).join('');
   } else {
     if (!PL.length) { L.innerHTML = '<div class="empty">아직 투표가 없어요.</div>'; return; }
     L.innerHTML = PL.map((p, i) => { const pl = place(p.id), tot = p.y + p.n, r = tot ? Math.round(p.y / tot * 100) : 0; return `<div class="item">
@@ -149,6 +161,7 @@ $('#list').onclick = async e => {
       const w = fs.writeBatch(db); reps.forEach(r => w.delete(r.ref));
       w.delete(p.ref); w.delete(fs.doc(db, 'places', p.pid, 'full', p.id)); await w.commit();
     }
+    if (act === 'fxdone') await fs.deleteDoc(FX[i].ref);
     if (act === 'reset') {
       const p = PL[i], vs = await fs.getDocs(fs.collection(p.ref, 'votes'));
       const w = fs.writeBatch(db); vs.forEach(v => w.delete(v.ref)); w.delete(p.ref); await w.commit();

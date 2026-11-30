@@ -67,6 +67,17 @@ service cloud.firestore {
         }
       }
 
+      // 정보가 틀렸나요? 알려 주기: 누구나 쓰기, 관리자만 읽기/지우기
+      match /fixes/{fx} {
+        allow read, delete: if isAdmin();
+        allow create: if signedIn() && okPid(pid)
+          && request.resource.data.keys().hasOnly(['k', 'msg', 'uid', 't'])
+          && request.resource.data.k in ['none', 'closed', 'place', 'etc']
+          && request.resource.data.msg is string && request.resource.data.msg.size() <= 200
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.t == request.time;
+      }
+
       match /full/{ph} {
         allow read: if true;
         allow create: if signedIn() && okPid(pid)
@@ -82,5 +93,6 @@ service cloud.firestore {
     // 관리자 페이지: 모든 사진/신고 한꺼번에 보기
     match /{path=**}/thumbs/{ph} { allow read: if true; }
     match /{path=**}/reports/{uid} { allow read: if isAdmin(); }
+    match /{path=**}/fixes/{fx} { allow read: if isAdmin(); }
   }
 }

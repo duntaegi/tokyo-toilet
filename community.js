@@ -87,6 +87,7 @@ function cmRender(it) {
   box.querySelectorAll('.vb').forEach(b => b.onclick = () => vote(it, b.dataset.v));
   $('#phIn').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) upload(it, f); };
   loadPhotos(it);
+  fixRender(it);
 }
 
 async function vote(it, v) {
@@ -215,6 +216,44 @@ async function delPhoto(it, p) {
   await b.commit();
   toast('사진을 지웠어요.');
   if (cur === it) loadPhotos(it);
+}
+
+// '정보가 틀렸나요?' -> 앱 안에서 바로 알려 주기 (관리자 페이지 '수정 요청'에 쌓임)
+//   places/{pid}/fixes/{id}  { k: 'none'|'closed'|'place'|'etc', msg, uid, t }
+const FIX_KINDS = [['none', '화장실이 없어요'], ['closed', '문이 닫혀 있었어요'], ['place', '위치가 달라요'], ['etc', '그 밖의 문제']];
+function fixRender(it) {
+  const box = $('#fix'); if (!box || !FB_CONFIG) return;
+  box.innerHTML = `<button class="report" id="fixBtn">정보가 틀렸나요?</button>`;
+  $('#fixBtn').onclick = () => fixForm(it);
+}
+function fixForm(it) {
+  const box = $('#fix');
+  box.innerHTML = `
+    <div class="lbl">어떤 점이 달랐나요?</div>
+    <div class="group fixf">
+      ${FIX_KINDS.map(([k, t]) => `<label class="fo"><input type="radio" name="fk" value="${k}"><span>${t}</span></label>`).join('')}
+      <textarea id="fixMsg" maxlength="200" rows="3" placeholder="자세히 적어 주시면 도움이 돼요 (선택)"></textarea>
+    </div>
+    <div class="fixerr" id="fixErr"></div>
+    <div class="fixbtns"><button class="fb2" id="fixCancel">취소</button><button class="fb1" id="fixSend">보내기</button></div>`;
+  box.querySelectorAll('input[name=fk]').forEach(r => r.onchange = () => { $('#fixErr').textContent = ''; });
+  $('#fixCancel').onclick = () => fixRender(it);
+  $('#fixSend').onclick = async () => {
+    const k = (box.querySelector('input[name=fk]:checked') || {}).value;
+    if (!k) { $('#fixErr').textContent = '어떤 점이 달랐는지 골라 주세요.'; return; }
+    const msg = $('#fixMsg').value.trim().slice(0, 200);
+    $('#fixSend').disabled = true; $('#fixSend').textContent = '보내는 중';
+    try {
+      const u = await fbUser(), {fs, db} = fb;
+      await fs.addDoc(fs.collection(db, 'places', pid(it), 'fixes'), {k, msg, uid: u.uid, t: fs.serverTimestamp()});
+      box.innerHTML = `<div class="fixdone">알려 주셔서 고마워요.<br>확인해서 고칠게요.</div>`;
+    } catch (e) {
+      console.error(e);
+      $('#fixErr').textContent = '지금은 보내지 못했어요. 잠시 후 다시 해 주세요.';
+      $('#fixSend').disabled = false; $('#fixSend').textContent = '보내기';
+    }
+  };
+  box.scrollIntoView({block: 'nearest', behavior: 'smooth'});
 }
 
 if (FB_CONFIG) loadVotes();
