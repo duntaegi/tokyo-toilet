@@ -31,7 +31,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;outline:none}
 #map{position:fixed;inset:0;background:#e9ede3}
 @media (prefers-color-scheme:dark){#map{background:#1b1b1d}}
-.maplibregl-ctrl-bottom-right{transition:bottom .32s cubic-bezier(.32,.72,0,1)}
+.maplibregl-ctrl-bottom-left{transition:bottom .32s cubic-bezier(.32,.72,0,1)}
 .maplibregl-ctrl-attrib{font-size:10px}
 
 /* 위쪽 떠 있는 것들 */
@@ -52,9 +52,10 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
   background:var(--float);box-shadow:0 2px 8px rgba(0,0,0,.1);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
 .chip i{font-size:16px}
 .chip.on{background:var(--blue);color:#fff}
-#locBtn{position:fixed;right:14px;top:calc(var(--st) + 112px);width:44px;height:44px;z-index:500;
+#locBtn{position:fixed;right:14px;bottom:300px;width:44px;height:44px;z-index:500;transition:bottom .32s cubic-bezier(.32,.72,0,1),opacity .2s;
   display:flex;align-items:center;justify-content:center;font-size:21px;color:var(--blue)}
 #locBtn.on{background:var(--blue);color:#fff}
+#locBtn.hide{opacity:0;pointer-events:none}
 #results{margin-top:8px;overflow:hidden;display:none}
 #results button{display:flex;width:100%;align-items:center;gap:12px;padding:11px 14px;text-align:left}
 #results button+button{border-top:.5px solid var(--sep)}
@@ -140,7 +141,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
   background:rgba(30,30,30,.9);color:#fff;font-size:14px;line-height:1.45;padding:10px 16px;border-radius:12px;text-align:center;
   opacity:0;pointer-events:none;transition:opacity .25s}
 #toast.show{opacity:1}
-@media (min-width:700px){#sheet,#top{max-width:420px}#sheet{left:12px;bottom:12px;border-radius:16px}#locBtn{top:calc(var(--st) + 10px)}}
+@media (min-width:700px){#sheet,#top{max-width:420px}#sheet{left:12px;bottom:12px;border-radius:16px}}
+@media (min-width:700px){.maplibregl-ctrl-bottom-left{left:444px}}
 </style>
 </head>
 <body>
@@ -156,6 +158,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
     <button class="chip" data-f="free"><i class="ti ti-coin-off"></i>무료</button>
     <button class="chip" data-f="wc"><i class="ti ti-wheelchair"></i>휠체어</button>
     <button class="chip" data-f="h24"><i class="ti ti-clock"></i>24시간</button>
+    <button class="chip" data-f="baby"><i class="ti ti-baby-carriage"></i>기저귀대</button>
+    <button class="chip" data-f="uni"><i class="ti ti-users"></i>남녀 공용</button>
     <button class="chip" data-f="cvs"><i class="ti ti-building-store"></i>편의점</button>
   </div>
 </div>
@@ -179,7 +183,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="data.js"></script>
 <script>
-const APP_VER = 'v1';
+const APP_VER = 'v2';
 const $ = s => document.querySelector(s);
 
 /* ---------- 데이터 ---------- */
@@ -232,12 +236,14 @@ function status(it) {
 }
 
 /* ---------- 필터 ---------- */
-const filt = Object.assign({free: false, wc: false, h24: false, cvs: true}, JSON.parse(localStorage.getItem('toilet.filt') || '{}'));
+const filt = Object.assign({free: false, wc: false, h24: false, baby: false, uni: false, cvs: true}, JSON.parse(localStorage.getItem('toilet.filt') || '{}'));
 function pass(it) {
   if (it.k === 1 && !filt.cvs) return false;
   if (filt.free && (it.f & F.FEE)) return false;
   if (filt.wc && !(it.f & F.WC)) return false;
   if (filt.h24 && !(it.f & F.H24)) return false;
+  if (filt.baby && !(it.f & F.BABY)) return false;
+  if (filt.uni && !(it.f & F.UNI)) return false;
   return true;
 }
 document.querySelectorAll('.chip').forEach(b => {
@@ -260,7 +266,7 @@ const map = new maplibregl.Map({
 });
 map.touchZoomRotate.disableRotation();
 map.keyboard.disableRotation();
-map.addControl(new maplibregl.AttributionControl({compact: true}), 'bottom-right');
+map.addControl(new maplibregl.AttributionControl({compact: true}), 'bottom-left');
 let mapReady = false;
 map.on('load', () => {
   // 지도 글자를 한국어 이름이 있으면 한국어로
@@ -399,28 +405,92 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', 
 
 /* ---------- 시트 높이 ---------- */
 const sheet = $('#sheet');
-let mode = 'peek';   // peek | full | detail
-function peekH() { return 66 + 33 + 3 * 59 + 14 + sb(); }
+let mode = 'peek';   // mini | peek | full | detail
+const ORDER = ['mini', 'peek', 'full'];
 function sb() { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sb')) || 0; }
+function miniH() { return 20 + 30 + 30 + sb(); }
+function peekH() { return 66 + 33 + 3 * 59 + 14 + sb(); }
 function fullH() { return innerHeight - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--st')) || 0) - 70; }
 function detailH() { return Math.min(innerHeight * 0.72, $('#detail').scrollHeight + 22); }
+function heightOf(m) { return m === 'mini' ? miniH() : m === 'peek' ? peekH() : m === 'full' ? fullH() : detailH(); }
+const wide = () => innerWidth >= 700;
+// 내 위치 버튼과 지도 출처 글자를 시트 바로 위에 붙인다
+function placeFloat(h, instant) {
+  const loc = $('#locBtn'), att = document.querySelector('.maplibregl-ctrl-bottom-left');
+  const tr = instant ? 'none' : '';
+  loc.style.transition = tr; if (att) att.style.transition = tr;
+  if (wide()) { loc.style.bottom = '24px'; if (att) att.style.bottom = '0px'; loc.classList.remove('hide'); return; }
+  loc.style.bottom = (h + 12) + 'px';
+  if (att) att.style.bottom = h + 'px';
+  loc.classList.toggle('hide', h > innerHeight * 0.6);
+}
 function setMode(m) {
   mode = m;
-  sheet.classList.toggle('peek', m === 'peek');
-  const h = m === 'peek' ? peekH() : m === 'full' ? fullH() : detailH();
+  sheet.classList.toggle('peek', m === 'peek' || m === 'mini');
+  const h = heightOf(m);
   sheet.style.height = h + 'px';
   $('#moreBtn').textContent = m === 'full' ? '접기' : '모두 보기';
-  const att = document.querySelector('.maplibregl-ctrl-bottom-right');
-  if (att) att.style.bottom = innerWidth >= 700 ? '0px' : (m === 'full' ? peekH() : h) + 'px';
-  if (m === 'peek') $('#listScroll').scrollTop = 0;
+  placeFloat(h);
+  if (m !== 'full') $('#listScroll').scrollTop = 0;
 }
 $('#moreBtn').onclick = () => setMode(mode === 'full' ? 'peek' : 'full');
 addEventListener('resize', () => setMode(mode));
 
-// 손잡이를 끌어서 올리고 내리기
+// 다 끌고 나서 가장 가까운 높이(작게 / 반쯤 / 전체)로 붙인다
+function snap(dy, startH) {
+  if (mode === 'detail') { if (dy > 70) closeDetail(); else setMode('detail'); return; }
+  const h = sheet.offsetHeight;
+  let best = mode, bd = 1e9;
+  for (const m of ORDER) { const d = Math.abs(heightOf(m) - h); if (d < bd) { bd = d; best = m; } }
+  if (best === mode && Math.abs(dy) > 40) {
+    const i = ORDER.indexOf(mode) + (dy < 0 ? 1 : -1);
+    best = ORDER[Math.max(0, Math.min(2, i))];
+  }
+  setMode(best);
+}
+function dragTo(h) {
+  h = Math.max(miniH() - 20, Math.min(fullH(), h));
+  sheet.style.height = h + 'px';
+  placeFloat(h, true);
+}
+
+// 손가락: 시트 어디를 잡아도 끌 수 있다. 목록이 펼쳐져 있으면 맨 위에서 아래로 끌 때만 시트가 내려간다.
+let tY = null, tH = 0, tDrag = false, tDecided = false, tScroll = null, noClick = false;
+sheet.addEventListener('touchstart', e => {
+  if (e.touches.length > 1) { tY = null; return; }
+  tY = e.touches[0].clientY; tH = sheet.offsetHeight; tDrag = false; tDecided = false;
+  tScroll = e.target.closest('.scroll');
+}, {passive: true});
+sheet.addEventListener('touchmove', e => {
+  if (tY === null) return;
+  const y = e.touches[0].clientY;
+  if (!tDecided) {
+    if (Math.abs(y - tY) < 6) return;
+    tDecided = true;
+    const canScroll = tScroll && (mode === 'full' || mode === 'detail') && tScroll.scrollHeight > tScroll.clientHeight + 2;
+    tDrag = !canScroll || (tScroll.scrollTop <= 0 && y > tY);
+    if (tDrag) { tY = y; sheet.classList.add('drag'); }
+  }
+  if (tDrag) { e.preventDefault(); dragTo(tH - (y - tY)); }
+}, {passive: false});
+function tEnd(e) {
+  if (tY === null) return;
+  if (tDrag) {
+    sheet.classList.remove('drag');
+    snap(e.changedTouches[0].clientY - tY, tH);
+    noClick = true; setTimeout(() => noClick = false, 80);
+  }
+  tY = null; tDrag = false;
+}
+sheet.addEventListener('touchend', tEnd);
+sheet.addEventListener('touchcancel', tEnd);
+// 끈 다음에 손을 뗀 자리의 항목이 눌리지 않게
+sheet.addEventListener('click', e => { if (noClick) { e.stopPropagation(); e.preventDefault(); } }, true);
+
+// 마우스(PC): 손잡이와 제목 줄을 끌거나 누르기
 let dragY = null, dragH = 0, moved = false;
 function dStart(e) {
-  if (e.target.closest('button')) return;
+  if (e.pointerType !== 'mouse' || e.target.closest('button')) return;
   dragY = e.clientY; dragH = sheet.offsetHeight; moved = false;
   sheet.classList.add('drag');
   e.currentTarget.setPointerCapture(e.pointerId);
@@ -429,18 +499,18 @@ function dMove(e) {
   if (dragY === null) return;
   const dy = e.clientY - dragY;
   if (Math.abs(dy) > 4) moved = true;
-  sheet.style.height = Math.max(120, Math.min(fullH(), dragH - dy)) + 'px';
+  dragTo(dragH - dy);
 }
 function dEnd(e) {
   if (dragY === null) return;
   const dy = e.clientY - dragY; dragY = null;
   sheet.classList.remove('drag');
-  if (mode === 'detail') {
-    if (dy > 60) closeDetail(); else setMode('detail');
+  if (!moved) {
+    if (mode === 'detail') setMode('detail');
+    else setMode(mode === 'full' ? 'peek' : mode === 'mini' ? 'peek' : 'full');
     return;
   }
-  if (!moved) { setMode(mode === 'full' ? 'peek' : 'full'); return; }
-  setMode(dy < -40 ? 'full' : dy > 40 ? 'peek' : mode);
+  snap(dy, dragH);
 }
 ['#grab', '.shead'].forEach(s => {
   const el = $(s);
@@ -449,6 +519,8 @@ function dEnd(e) {
   el.addEventListener('pointerup', dEnd);
   el.addEventListener('pointercancel', dEnd);
 });
+// 손가락으로 손잡이를 톡 누르면 한 단계 올리기
+$('#grab').addEventListener('click', e => { if (e.pointerType === 'mouse') return; if (mode === 'mini') setMode('peek'); else if (mode === 'peek') setMode('full'); else if (mode === 'full') setMode('peek'); });
 
 /* ---------- 상세 ---------- */
 let selMarker = null, cur = null;
@@ -551,11 +623,11 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 $('#infoBtn').onclick = () => {
   const nt = ITEMS.filter(x => x.k === 0).length, nc = ITEMS.length - nt;
   $('#modalBox').innerHTML = `<h3>도쿄 화장실</h3>
-    <p>도쿄 23구의 공중화장실 ${nt.toLocaleString()}곳과 편의점 ${nc.toLocaleString()}곳을 보여줘요. 가까운 순서로, 걸어서 몇 분인지 알려 드려요.</p>
-    <div class="group"><div class="li"><div class="sq" style="background:var(--green)"><i class="ti ti-toilet-paper"></i></div><div>초록색은 공중화장실이에요. 역, 공원, 길가에 있어요.</div></div>
-    <div class="li"><div class="sq" style="background:var(--orange)"><i class="ti ti-building-store"></i></div><div>주황색은 편의점이에요. 대부분 화장실을 빌려 써도 되지만 막아 둔 곳도 있어요.</div></div>
-    <div class="li"><div class="sq" style="background:#8E8E93"><i class="ti ti-walk"></i></div><div>걸리는 시간은 직선거리로 어림한 값이라 실제와 조금 달라요.</div></div></div>
-    <p>장소 정보는 OpenStreetMap 기여자들이 모은 자료예요(${esc(window.DATA_DATE)} 기준). 없어졌거나 틀린 곳이 있을 수 있어요.<br>지도: © OpenStreetMap, © CARTO</p>
+    <p>도쿄 23구의 공중화장실 ${nt.toLocaleString()}곳과 편의점 ${nc.toLocaleString()}곳을 보여줘요.<br>가까운 순서로, 걸어서 몇 분인지 알려 드려요.</p>
+    <div class="group"><div class="li"><div class="sq" style="background:var(--green)"><i class="ti ti-toilet-paper"></i></div><div>초록색은 공중화장실이에요.<br>역, 공원, 길가에 있어요.</div></div>
+    <div class="li"><div class="sq" style="background:var(--orange)"><i class="ti ti-building-store"></i></div><div>주황색은 편의점이에요.<br>대부분 화장실을 빌려 써도 되지만 막아 둔 곳도 있어요.</div></div>
+    <div class="li"><div class="sq" style="background:#8E8E93"><i class="ti ti-walk"></i></div><div>걸리는 시간은 직선거리로<br>어림한 값이라 실제와 조금 달라요.</div></div></div>
+    <p>장소 정보는 OpenStreetMap 기여자들이 모은 자료예요(${esc(window.DATA_DATE)} 기준). 없어졌거나 틀린 곳이 있을 수 있어요.<br>지도: © OpenFreeMap, © OpenMapTiles, © OpenStreetMap</p>
     <p style="text-align:center;color:var(--muted)">${APP_VER}</p>`;
   $('#modal').classList.add('show');
 };
