@@ -376,6 +376,14 @@ for r in toilets:
         r['ko'] = (st['ko'] or st['ja']) + '역 화장실'
 skipped['역 화장실로 분류'] = nst
 
+# 도쿄 23구의 역에는 거의 다 화장실이 있다 -> 지도 데이터에 역 화장실이 없는 역은 역 자리에 하나 넣어 준다 (플래그 4096 = 기본값으로 넣은 것)
+added = 0
+for i, st in enumerate(stations):
+    if any(r['k'] == 's' and dist(st['lat'], st['lon'], r['lat'], r['lon']) < 250 for r in toilets): continue
+    toilets.append(dict(k='s', lat=st['lat'], lon=st['lon'], f=4096, ja='', ko=(st['ko'] or st['ja']) + '역 화장실', h=None, lv='', s=i))
+    added += 1
+skipped['역 화장실 기본으로 추가'] = added
+
 # 압축된 형태로 쓰기
 st_out = [[s['ko'], s['ja'], s['en'], round(s['lat'], 5), round(s['lon'], 5)] for s in stations]
 pl_out = []
