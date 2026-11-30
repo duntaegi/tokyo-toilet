@@ -79,6 +79,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .basis{padding:0 20px 10px;font-size:13px;color:var(--sub)}
 .scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(var(--sb) + 16px);overscroll-behavior:contain}
 .peek .scroll{overflow:hidden}
+/* 처음 높이에서는 2줄만 남기고 카드 아래 모서리까지 깔끔하게 */
+#sheet.peek #list .row:nth-child(n+3){display:none}
 .group{background:var(--card);border-radius:12px;margin:0 16px;overflow:hidden}
 .row{display:flex;align-items:center;gap:12px;padding:10px 14px;width:100%;text-align:left}
 .row+.row{border-top:.5px solid var(--sep)}
@@ -187,7 +189,7 @@ body.full #chips{display:none}
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="data.js"></script>
 <script>
-const APP_VER = 'v10';
+const APP_VER = 'v11';
 const $ = s => document.querySelector(s);
 
 /* ---------- 데이터 ---------- */
@@ -425,7 +427,7 @@ const ORDER = ['mini', 'peek', 'full'];
 function sb() { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sb')) || 0; }
 function miniH() { return 20 + 30 + 30 + sb(); }
 // 처음엔 가까운 곳 2개만 보이는 높이
-function peekH() { const r = $('#list .row'), top = $('#listScroll').offsetTop || 78; return top + 2 * (r ? r.offsetHeight : 62) + 12 + sb(); }
+function peekH() { const r = $('#list .row'), top = $('#listScroll').offsetTop || 78; return top + 2 * (r ? r.offsetHeight : 62) + 16 + sb(); }
 // 모두 보기: 시트 윗변을 검색창 바로 아래에 맞춘다
 function fullH() { return innerHeight - ($('#sbox').getBoundingClientRect().bottom + 10); }
 function detailH() { return Math.min(innerHeight * 0.72, $('#detail').scrollHeight + 22); }
@@ -469,6 +471,7 @@ function snap(dy, startH) {
 function dragTo(h) {
   h = Math.max(miniH() - 20, Math.min(fullH(), h));
   sheet.style.height = h + 'px';
+  sheet.classList.toggle('peek', h <= peekH() + 4);   // 끌어 올리면 나머지 줄이 보이게
   placeFloat(h, true);
 }
 
@@ -650,8 +653,8 @@ $('#infoBtn').onclick = () => {
     <div class="li"><div class="sq" style="background:var(--green)"><i class="ti ti-trees"></i></div><div>공원 근처 ${cnt(0)}곳 (초록색)<br>공원과 길가의 공중화장실이에요.</div></div>
     <div class="li"><div class="sq" style="background:#5856D6"><i class="ti ti-train"></i></div><div>지하철 ${cnt(3)}곳 (남색)<br>역 안이나 바로 옆의 화장실이에요.</div></div>
     <div class="li"><div class="sq" style="background:#8E8E93"><i class="ti ti-walk"></i></div><div>걸리는 시간은 직선거리로<br>어림한 값이라 실제와 조금 달라요.</div></div></div>
-    <p>장소 정보는 OpenStreetMap 기여자들이<br>모은 자료예요(${esc(window.DATA_DATE)} 기준).<br>없어졌거나 틀린 곳이 있을 수 있어요.</p>
-    <p>지도: © OpenFreeMap, © OpenMapTiles,<br>© OpenStreetMap</p>
+    <p style="text-align:center">장소 정보는 OpenStreetMap 기여자들이<br>모은 자료예요(${esc(window.DATA_DATE)} 기준).<br>없어졌거나 틀린 곳이 있을 수 있어요.</p>
+    <p style="text-align:center">지도: © OpenFreeMap, © OpenMapTiles,<br>© OpenStreetMap</p>
     <p style="text-align:center;color:var(--muted)">${APP_VER}</p>`;
   $('#modal').classList.add('show');
 };
@@ -661,6 +664,8 @@ $('#modal').onclick = e => { if (e.target.id === 'modal') $('#modal').classList.
 drawMarkers();
 setBasis('center', map.getCenter());
 setMode('peek');
+// 글꼴이 늦게 들어오면 줄 높이가 바뀌므로 한 번 더 맞춘다
+if (document.fonts) document.fonts.ready.then(() => { if (mode === 'peek') setMode('peek'); });
 // 이미 위치 권한을 허락했으면 바로 내 위치로, 아니면 버튼을 누를 때 묻는다
 // 위치 권한을 이미 허락한 경우에만 조용히 내 위치로. 처음 여는 사람에게는 묻지 않고, 버튼을 누를 때 묻는다
 if (navigator.permissions) navigator.permissions.query({name: 'geolocation'}).then(r => { if (r.state === 'granted') locate(true, true); }).catch(() => {});
