@@ -186,7 +186,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="data.js"></script>
 <script>
-const APP_VER = 'v5';
+const APP_VER = 'v6';
 const $ = s => document.querySelector(s);
 
 /* ---------- 데이터 ---------- */
@@ -553,11 +553,11 @@ function openDetail(it, fromMap) {
   const info = [];
   if (it.lv) info.push(['ti-stairs', '#5856D6', floorKo(it.lv)]);
   if (typeof it.h === 'string') info.push(['ti-clock', '#FF9500', `운영시간: ${esc(it.h)}`]);
-  if (it.k === 1) info.push(['ti-info-circle', '#8E8E93', '대부분 빌려 쓸 수 있지만, 방범 때문에 막아 둔 지점도 있어요.']);
-  if (it.k === 2) info.push(['ti-info-circle', '#8E8E93', '매장 안 손님용 화장실이에요. 보통 계산대 근처나 위층에 있고, 영업시간에만 쓸 수 있어요. 작은 지점에는 없을 수도 있어요.'],
-    ['ti-shopping-cart', '#AF52DE', '물건을 사지 않아도 쓸 수 있어요. 온 김에 일본 마트 구경도 한번 해 보세요!']);
-  if (it.k === 0) info.push(['ti-moon', '#5856D6', '늦은 밤에는 문을 닫거나 어두워서 쓰기 어려울 수 있어요.'], ['ti-wind', '#8E8E93', '관리 상태에 따라 냄새가 날 수도 있어요.']);
-  if (it.k === 3) info.push(['ti-ticket', '#5856D6', '개찰구 안에 있으면 교통카드를 찍고 들어가야 해요.'], ['ti-door-exit', '#30B07A', '개찰구 밖에 화장실이 있는 경우도 있어요.']);
+  if (it.k === 1) info.push(['ti-info-circle', '#8E8E93', '대부분 빌려 쓸 수 있어요.<br>방범 때문에 막아 둔 지점도 있어요.']);
+  if (it.k === 2) info.push(['ti-info-circle', '#8E8E93', '매장 안 손님용 화장실이에요.<br>보통 계산대 근처나 위층에 있고<br>영업시간에만 쓸 수 있어요.<br>화장실이 없는 경우도 있어요.'],
+    ['ti-shopping-cart', '#AF52DE', '물건을 사지 않아도 쓸 수 있어요.<br>온 김에 일본 마트 구경도 한번 해 보세요!']);
+  if (it.k === 0) info.push(['ti-moon', '#5856D6', '늦은 밤에는 문을 닫거나<br>어두워서 쓰기 어려울 수 있어요.'], ['ti-wind', '#8E8E93', '관리 상태에 따라<br>냄새가 날 수도 있어요.']);
+  if (it.k === 3) info.push(['ti-ticket', '#5856D6', '개찰구 안에 있으면<br>교통카드를 찍고 들어가야 해요.'], ['ti-door-exit', '#30B07A', '개찰구 밖에 화장실이<br>있는 경우도 있어요.']);
 
   $('#detail').innerHTML = `
     <div class="dhead"><div class="t"><h2>${esc(title(it))}</h2><div class="dsub">${esc(sub)}</div>${ja ? `<div class="dja">${esc(ja)}</div>` : ''}</div>
