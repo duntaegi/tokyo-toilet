@@ -5,6 +5,7 @@ map_to_area->.w;
 (
   nwr["amenity"="toilets"](area.w);
   nwr["shop"="convenience"](area.w);
+  nwr["shop"="supermarket"](area.w);
   node["railway"="station"](area.w);
 );
 out center tags;

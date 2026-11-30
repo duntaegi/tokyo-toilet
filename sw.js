@@ -1,5 +1,5 @@
 // 버전을 올리면 새로 받아요
-const VERSION = 'toilet-v3';
+const VERSION = 'toilet-v4';
 const TILES = 'toilet-tiles';
 const CORE = ['./', 'index.html', 'data.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 

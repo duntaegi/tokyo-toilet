@@ -84,7 +84,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .row+.row{border-top:.5px solid var(--sep)}
 .row:active{background:var(--fill)}
 .ic{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;flex-shrink:0}
-.ic.t{background:var(--green)}.ic.c{background:var(--orange)}
+.ic.t{background:var(--green)}.ic.c{background:var(--orange)}.ic.m{background:#AF52DE}
 .rmain{flex:1;min-width:0}
 .rt{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rs{font-size:13px;color:var(--sub);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -161,6 +161,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
     <button class="chip" data-f="baby"><i class="ti ti-baby-carriage"></i>기저귀대</button>
     <button class="chip" data-f="uni"><i class="ti ti-users"></i>남녀 공용</button>
     <button class="chip" data-f="cvs"><i class="ti ti-building-store"></i>편의점</button>
+    <button class="chip" data-f="mart"><i class="ti ti-shopping-cart"></i>마트</button>
   </div>
 </div>
 <button id="locBtn" class="float" aria-label="내 위치"><i class="ti ti-navigation"></i></button>
@@ -183,7 +184,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="data.js"></script>
 <script>
-const APP_VER = 'v3';
+const APP_VER = 'v4';
 const $ = s => document.querySelector(s);
 
 /* ---------- 데이터 ---------- */
@@ -206,7 +207,7 @@ function nearSt(it) {
   return dist(it.lat, it.lon, ST[it.s][3], ST[it.s][4]) <= 700 ? stName(it.s) : '';
 }
 function title(it) {
-  if (it.k === 1) return it.ko || it.ja || '편의점';
+  if (it.k !== 0) return it.ko || it.ja || KIND[it.k].name;
   if (it.ko) return it.ko;   // 공원 이름이나 화장실 이름을 한국어로 옮긴 것
   const n = nearSt(it);
   return n ? `${n}역 ${dirFrom(it)} 화장실` : '공중화장실';
@@ -237,9 +238,10 @@ function status(it) {
 }
 
 /* ---------- 필터 ---------- */
-const filt = Object.assign({free: false, wc: false, h24: false, baby: false, uni: false, cvs: true}, JSON.parse(localStorage.getItem('toilet.filt') || '{}'));
+const filt = Object.assign({free: false, wc: false, h24: false, baby: false, uni: false, cvs: true, mart: true}, JSON.parse(localStorage.getItem('toilet.filt') || '{}'));
 function pass(it) {
   if (it.k === 1 && !filt.cvs) return false;
+  if (it.k === 2 && !filt.mart) return false;
   if (filt.free && (it.f & F.FEE)) return false;
   if (filt.wc && !(it.f & F.WC)) return false;
   if (filt.h24 && !(it.f & F.H24)) return false;
@@ -258,7 +260,8 @@ document.querySelectorAll('.chip').forEach(b => {
 });
 
 /* ---------- 지도 ---------- */
-const COL = ['#30B07A', '#FF9500'];
+const COL = ['#30B07A', '#FF9500', '#AF52DE'];
+const KIND = [{name: '공중화장실', icon: 'ti-toilet-paper', cls: 't'}, {name: '편의점', icon: 'ti-building-store', cls: 'c'}, {name: '마트', icon: 'ti-shopping-cart', cls: 'm'}];
 const LL = (lat, lng) => ({lat, lng});
 const map = new maplibregl.Map({
   container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
@@ -285,7 +288,7 @@ map.on('load', () => {
     paint: {'line-color': '#007AFF', 'line-width': 4, 'line-dasharray': [0.1, 2.2]}});
   map.addSource('pts', {type: 'geojson', data: {type: 'FeatureCollection', features: []}});
   map.addLayer({id: 'pts', type: 'circle', source: 'pts', paint: {
-    'circle-color': ['match', ['get', 'k'], 1, COL[1], COL[0]],
+    'circle-color': ['match', ['get', 'k'], 1, COL[1], 2, COL[2], COL[0]],
     'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2.5, 13, 4, 15, 6.5, 17, 9],
     'circle-stroke-color': '#fff',
     'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 10, 0.5, 13, 1.2, 15, 2]
@@ -373,7 +376,7 @@ function fromMe(it) {
 }
 function tags(it) {
   const st = status(it), t = [];
-  if (it.k === 1) t.push('편의점');
+  if (it.k !== 0) t.push(KIND[it.k].name);
   else {
     t.push(it.f & F.FEE ? '유료' : '무료');
     if (it.f & F.IN) t.push('개찰구 안');
@@ -396,7 +399,7 @@ function refresh() {
   $('#list').innerHTML = list.map(it => {
     const d = fromMe(it);
     return `<button class="row" data-i="${it.i}">
-      <div class="ic ${it.k ? 'c' : 't'}"><i class="ti ${it.k ? 'ti-building-store' : 'ti-toilet-paper'}"></i></div>
+      <div class="ic ${KIND[it.k].cls}"><i class="ti ${KIND[it.k].icon}"></i></div>
       <div class="rmain"><div class="rt">${esc(title(it))}</div><div class="rs">${tags(it)}</div></div>
       <div class="rd"><b>${walkMin(d)}분</b><span>${fmtDist(d)}</span></div></button>`;
   }).join('');
@@ -525,14 +528,14 @@ $('#grab').addEventListener('click', e => { if (e.pointerType === 'mouse') retur
 
 /* ---------- 상세 ---------- */
 let selMarker = null, cur = null;
-const PHRASE = `<div class="lbl">편의점에서 빌릴 때</div>
+const PHRASE = `<div class="lbl">가게에서 빌릴 때</div>
   <div class="group mb"><div class="phrase"><div class="p1">직원에게 이 화면을 보여주세요</div>
   <div class="p2">トイレをお借りしても<br>いいですか？</div><div class="p3">화장실 좀 써도 될까요?</div></div></div>`;
 function openDetail(it, fromMap) {
   cur = it;
   const d = fromMe(it), st = status(it), ns = nearSt(it) || stName(it.s);
-  const sub = [it.k ? '편의점' : '공중화장실', ns ? ns + '역 근처' : '', it.k ? '' : (it.f & F.FEE ? '유료' : '무료')].filter(Boolean).join(' · ');
-  const ja = it.k ? [it.ja ? (it.ko ? it.ja : '') : ''].join('') : it.ja;
+  const sub = [KIND[it.k].name, ns ? ns + '역 근처' : '', it.k ? '' : (it.f & F.FEE ? '유료' : '무료')].filter(Boolean).join(' · ');
+  const ja = it.k ? (it.ko ? it.ja : '') : it.ja;
   const fac = [];
   if (it.f & F.WC) fac.push(['ti-wheelchair', '휠체어']);
   if (it.f & F.BABY) fac.push(['ti-baby-carriage', '기저귀대']);
@@ -546,6 +549,7 @@ function openDetail(it, fromMap) {
   if (it.lv) info.push(['ti-stairs', '#5856D6', floorKo(it.lv)]);
   if (typeof it.h === 'string') info.push(['ti-clock', '#FF9500', `운영시간: ${esc(it.h)}`]);
   if (it.k === 1) info.push(['ti-info-circle', '#8E8E93', '대부분 빌려 쓸 수 있지만, 방범 때문에 막아 둔 지점도 있어요.']);
+  if (it.k === 2) info.push(['ti-info-circle', '#8E8E93', '매장 안 손님용 화장실이에요. 보통 계산대 근처나 위층에 있고, 영업시간에만 쓸 수 있어요. 작은 지점에는 없을 수도 있어요.']);
 
   $('#detail').innerHTML = `
     <div class="dhead"><div class="t"><h2>${esc(title(it))}</h2><div class="dsub">${esc(sub)}</div>${ja ? `<div class="dja">${esc(ja)}</div>` : ''}</div>
@@ -558,7 +562,7 @@ function openDetail(it, fromMap) {
     ${it.k === 0 ? `<div class="lbl">시설</div>${fac.length ? `<div class="fac">${fac.map(f => `<div class="fa"><i class="ti ${f[0]}"></i>${f[1]}</div>`).join('')}</div>`
       : `<div class="nofac">등록된 시설 정보가 아직 없어요</div>`}` : ''}
     ${info.length ? `<div class="lbl">알아 두기</div><div class="group mb">${info.map(x => `<div class="li"><div class="sq" style="background:${x[1]}"><i class="ti ${x[0]}"></i></div><div>${x[2]}</div></div>`).join('')}</div>` : ''}
-    ${it.k === 1 ? PHRASE : ''}
+    ${it.k !== 0 ? PHRASE : ''}
     <a class="report" href="https://www.openstreetmap.org/note/new#map=19/${it.lat}/${it.lon}" target="_blank" rel="noopener">정보가 틀렸나요?</a>`;
   $('#xBtn').onclick = closeDetail;
   $('#listPane').hidden = true; $('#detailPane').hidden = false;
@@ -566,7 +570,7 @@ function openDetail(it, fromMap) {
   setMode('detail');
 
   if (selMarker) selMarker.remove();
-  selMarker = new maplibregl.Marker({element: dot('selpin', `<i class="ti ${it.k ? 'ti-building-store' : 'ti-toilet-paper'}"></i>`)})
+  selMarker = new maplibregl.Marker({element: dot('selpin', `<i class="ti ${KIND[it.k].icon}"></i>`)})
     .setLngLat([it.lon, it.lat]).addTo(map);
   selMarker.getElement().style.background = COL[it.k];
   const hasMe = inTokyo(me) && dist(me.lat, me.lng, it.lat, it.lon) < 5000;
@@ -622,11 +626,12 @@ $('#qx').onclick = () => { $('#q').value = ''; $('#q').dispatchEvent(new Event('
 let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200); }
 $('#infoBtn').onclick = () => {
-  const nt = ITEMS.filter(x => x.k === 0).length, nc = ITEMS.length - nt;
+  const nt = ITEMS.filter(x => x.k === 0).length, nc = ITEMS.filter(x => x.k === 1).length, nm = ITEMS.filter(x => x.k === 2).length;
   $('#modalBox').innerHTML = `<h3>도쿄 화장실</h3>
-    <p>도쿄 23구의 공중화장실 ${nt.toLocaleString()}곳과 편의점 ${nc.toLocaleString()}곳을 보여줘요.<br>가까운 순서로, 걸어서 몇 분인지 알려 드려요.</p>
+    <p>도쿄 23구의 공중화장실 ${nt.toLocaleString()}곳과 편의점 ${nc.toLocaleString()}곳, 마트 ${nm.toLocaleString()}곳을 보여줘요.<br>가까운 순서로, 걸어서 몇 분인지 알려 드려요.</p>
     <div class="group"><div class="li"><div class="sq" style="background:var(--green)"><i class="ti ti-toilet-paper"></i></div><div>초록색은 공중화장실이에요.<br>역, 공원, 길가에 있어요.</div></div>
     <div class="li"><div class="sq" style="background:var(--orange)"><i class="ti ti-building-store"></i></div><div>주황색은 편의점이에요.<br>대부분 화장실을 빌려 써도 되지만 막아 둔 곳도 있어요.</div></div>
+    <div class="li"><div class="sq" style="background:#AF52DE"><i class="ti ti-shopping-cart"></i></div><div>보라색은 마트예요.<br>라이프, 요크푸즈 같은 큰 슈퍼에는 손님용 화장실이 있어요.</div></div>
     <div class="li"><div class="sq" style="background:#8E8E93"><i class="ti ti-walk"></i></div><div>걸리는 시간은 직선거리로<br>어림한 값이라 실제와 조금 달라요.</div></div></div>
     <p>장소 정보는 OpenStreetMap 기여자들이 모은 자료예요(${esc(window.DATA_DATE)} 기준). 없어졌거나 틀린 곳이 있을 수 있어요.<br>지도: © OpenFreeMap, © OpenMapTiles, © OpenStreetMap</p>
     <p style="text-align:center;color:var(--muted)">${APP_VER}</p>`;

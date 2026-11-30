@@ -162,6 +162,27 @@ BRANDS = [
 ]
 STRIP = re.compile(r'^(LAWSON STORE 100|ローソンストア100|NATURAL LAWSON|ナチュラルローソン|LAWSON\+スリーエフ|LAWSON|ローソン|7-ELEVEN|7-Eleven|セブン-イレブン|セブンイレブン|FamilyMart|ファミリーマート|MINISTOP|ミニストップ|NewDays|Daily YAMAZAKI|デイリーヤマザキ|ヤマザキショップ|スリーエフ)\s*')
 
+# ---------- 마트 (화장실이 있는 큰 슈퍼) ----------
+# 손님 화장실이 거의 없는 작은 매장 형태는 뺀다
+MINI = r'まいばすけっと|miniピアゴ|ミニピアゴ'
+MARTS = sorted([
+    ('マルエツ', '마루에쓰'), ('ライフ', '라이프'), ('サミット', '서밋'), ('成城石井', '세이조이시이'), ('西友', '세이유'),
+    ('オーケー', '오케이'), ('OK', '오케이'), ('業務スーパー', '업무 슈퍼'), ('Big-A', '빅에이'), ('東急ストア', '도큐 스토어'),
+    ('アコレ', '아코레'), ('オリンピック', '올림픽'), ('肉のハナマサ', '니쿠노 하나마사'), ('コモディイイダ', '코모디 이이다'),
+    ('comodi-iida', '코모디 이이다'), ('オオゼキ', '오제키'), ('いなげや', '이나게야'), ('PEACOCK', '피콕'), ('ピーコック', '피콕'),
+    ('イトーヨーカドー', '이토요카도'), ('東武ストア', '도부 스토어'), ('イオン', '이온'), ('AEON', '이온'), ('コープ', '코프'),
+    ('co-op', '코프'), ('CO-OP', '코프'), ('ジェーソン', '제이슨'), ('ベルクス', '베르크스'), ('ベルク', '베르크'),
+    ('Santoku', '산토쿠'), ('三徳', '산토쿠'), ('ダイエー', '다이에'), ('ドン・キホーテ', '돈키호테'), ('ヨークマート', '요크마트'),
+    ('ヨークフーズ', '요크푸즈'), ('赤札堂', '아카후다도'), ("Bio C' Bon", '비오세봉'), ('ピアゴ', '피아고'), ('文化堂', '분카도'),
+    ('マルマンストア', '마루만 스토어'), ('アタック', '어택'), ('カズン', '카즌'), ('ワイズマート', '와이즈마트'),
+    ('みらべる', '미라베루'), ('スーパーバリュー', '슈퍼밸류'), ('よしや', '요시야'), ('大黒屋', '다이코쿠야'),
+    ('リブレ京成', '리브레 게이세이'), ('グルメシティ', '구르메 시티'), ('Odakyu OX', '오다큐 OX'), ('フジ', '후지'),
+    ('ココスナカムラ', '코코스 나카무라'), ('ヤマイチ', '야마이치'), ('明治屋', '메이지야'), ('マックスバリュ', '맥스밸류'),
+    ('MaxValu', '맥스밸류'), ('紀ノ国屋', '기노쿠니야'), ('京王ストア', '게이오 스토어'), ('丸正', '마루쇼'), ('マルショウ', '마루쇼'),
+    ('Olympic', '올림픽'), ('トップ', '톱'), ('信濃屋', '시나노야'), ('ザ・ガーデン', '더 가든'), ('クイーンズ伊勢丹', '퀸즈 이세탄'),
+    ('ナショナル麻布', '내셔널 아자부'), ('ロピア', '로피아'), ('ヤオコー', '야오코'), ('コストコ', '코스트코'), ('LIFE', '라이프'), ('YORK FOODS', '요크푸즈'), ('YORK MART', '요크마트'), ('SEIYU', '세이유'), ('Summit', '서밋'), ('Maruetsu', '마루에쓰'),
+], key=lambda x: -len(x[0]))
+
 BAD_NAMES = {'改札内', '改札外', '南改札', '北改札', '東改札', '西改札', 'Public toilets', 'Public Toilets', 'toilets', 'Toilets', 'トイレ', '公衆トイレ', '公衆便所', 'だれでもトイレ'}
 
 toilets, skipped = [], {'중국어 데이터': 0, '출입 금지': 0}
@@ -191,6 +212,20 @@ for e in els:
         if name in BAD_NAMES: name = ''
         rec = dict(k='t', lat=lat, lon=lon, f=f, ja=name, h=h, lv=t.get('level', ''))
         toilets.append(rec)
+    elif t.get('shop') == 'supermarket':
+        b = t.get('brand', ''); n = t.get('name', '')
+        if chinese(b) or chinese(n) or t.get('toilets') == 'no': continue
+        if re.search(MINI, b + ' ' + n): skipped['작은 마트'] = skipped.get('작은 마트', 0) + 1; continue
+        ko, hit = '', ''
+        for k_, v_ in MARTS:
+            if k_.lower() in (b + ' ' + n).lower(): ko, hit = v_, k_; break
+        if not ko: skipped['이름 모르는 마트'] = skipped.get('이름 모르는 마트', 0) + 1; continue
+        branch = re.sub(re.escape(hit), '', n, flags=re.I).strip()
+        branch = re.sub(r'^(ストア|スーパー)\s*', '', branch).strip()
+        h = hours(t)
+        f = 16 if h == '24' else 0
+        if t.get('toilets') == 'yes': f |= 2048
+        toilets.append(dict(k='m', lat=lat, lon=lon, f=f, ja=branch if ko else n, ko=ko, h=None if h == '24' else h, lv=''))
     elif t.get('shop') == 'convenience':
         b = t.get('brand', '') ; n = t.get('name', '')
         if chinese(b) or chinese(n): skipped['중국어 데이터'] += 1; continue
@@ -333,7 +368,7 @@ for r in toilets:
 st_out = [[s['ko'], s['ja'], s['en'], round(s['lat'], 5), round(s['lon'], 5)] for s in stations]
 pl_out = []
 for r in toilets:
-    row = [0 if r['k'] == 't' else 1, round(r['lat'], 5), round(r['lon'], 5), r['f'], r['s'], r['ja']]
+    row = [{'t': 0, 'c': 1, 'm': 2}[r['k']], round(r['lat'], 5), round(r['lon'], 5), r['f'], r['s'], r['ja']]
     extra = [r.get('ko', ''), r['h'] if r['h'] is not None else 0, r['lv']]
     while extra and extra[-1] in ('', 0, None): extra.pop()
     pl_out.append(row + extra if extra else row)
@@ -347,5 +382,5 @@ with open(OUT, 'w', encoding='utf-8') as fp:
     fp.write('window.P=%s;\n' % json.dumps(pl_out, ensure_ascii=False, separators=(',', ':')))
 
 print('역', len(stations), '(한국어 이름', sum(1 for s in stations if s['ko']), ', 그중 로마자에서 자동 변환', auto, ')')
-print('화장실', sum(1 for r in toilets if r['k'] == 't'), '편의점', sum(1 for r in toilets if r['k'] == 'c'))
+print('화장실', sum(1 for r in toilets if r['k'] == 't'), '편의점', sum(1 for r in toilets if r['k'] == 'c'), '마트', sum(1 for r in toilets if r['k'] == 'm'), '(이름 모르는 마트', sum(1 for r in toilets if r['k'] == 'm' and not r['ko']), ')')
 print('뺀 것', skipped, '파일 크기', os.path.getsize(OUT)//1024, 'KB')
