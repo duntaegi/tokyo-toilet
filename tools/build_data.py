@@ -1,0 +1,250 @@
+# 도쿄 23구 화장실 데이터 만들기
+# 사용법:
+#   1) curl --data-urlencode "data@query.overpassql" https://overpass-api.de/api/interpreter -o osm.json
+#   2) python build_data.py osm.json      -> ../data.js 생성
+import json, math, re, sys, os, datetime
+
+SRC = sys.argv[1] if len(sys.argv) > 1 else 'osm.json'
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data.js')
+
+els = json.load(open(SRC, encoding='utf-8'))['elements']
+
+def ll(e):
+    if 'lat' in e: return e['lat'], e['lon']
+    c = e.get('center')
+    return (c['lat'], c['lon']) if c else (None, None)
+
+# 중국어 간체자만 쓰는 글자(일본어에는 없는 글자)가 들어 있으면 잘못 들어간 데이터로 본다
+HANS = set('卫厕间罗红旗连锁宜佳蜂态')
+def chinese(s): return bool(s) and any(ch in HANS for ch in s)
+
+# ---------- 역 ----------
+stations = []
+for e in els:
+    t = e.get('tags', {})
+    if t.get('railway') != 'station' or not t.get('name'): continue
+    lat, lon = ll(e)
+    ja = re.sub(r'駅$', '', t.get('name:ja') or t['name'])
+    ko = t.get('name:ko') or ''
+    en = t.get('name:en') or t.get('name:ja-Latn') or ''
+    ko = re.sub(r'역$', '', ko.split(' ')[0]) if ko else ''
+    stations.append(dict(ja=ja, ko=ko, en=en, lat=lat, lon=lon))
+
+# 같은 이름 역(노선별로 따로 등록됨)은 600m 안이면 하나로 합치고, 한국어 이름은 있는 것끼리 공유
+merged = []
+for s in stations:
+    for m in merged:
+        if m['ja'] == s['ja'] and abs(m['lat']-s['lat']) < 0.006 and abs(m['lon']-s['lon']) < 0.007:
+            m['ko'] = m['ko'] or s['ko']; m['en'] = m['en'] or s['en']
+            m['n'] += 1; m['lat'] += (s['lat']-m['lat'])/m['n']; m['lon'] += (s['lon']-m['lon'])/m['n']
+            break
+    else:
+        merged.append(dict(s, n=1))
+# 한국어 이름이 다른 역에는 있으면 같은 일본어 이름끼리 나눠 쓴다
+kobyja = {m['ja']: m['ko'] for m in merged if m['ko']}
+for m in merged: m['ko'] = m['ko'] or kobyja.get(m['ja'], '')
+stations = merged
+
+# ---------- 로마자 역 이름 -> 한글 (외래어 표기법: 첫소리 가/다, 가운데 카/타, 장음 생략) ----------
+CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'
+JUNG = ['ㅏ','ㅐ','ㅑ','ㅒ','ㅓ','ㅔ','ㅕ','ㅖ','ㅗ','ㅘ','ㅙ','ㅚ','ㅛ','ㅜ','ㅝ','ㅞ','ㅟ','ㅠ','ㅡ','ㅢ','ㅣ']
+JONG = ['', 'ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ','ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ']
+def syl(c, v): return chr(0xAC00 + (CHO.index(c)*21 + JUNG.index(v))*28)
+def addjong(s, j): return chr(ord(s) + JONG.index(j))
+V = {'a':'ㅏ','i':'ㅣ','u':'ㅜ','e':'ㅔ','o':'ㅗ'}
+YV = {'a':'ㅑ','u':'ㅠ','o':'ㅛ','e':'ㅖ'}
+# 자음: (첫소리, 가운데)
+C = {'k':('ㄱ','ㅋ'),'g':('ㄱ','ㄱ'),'s':('ㅅ','ㅅ'),'z':('ㅈ','ㅈ'),'t':('ㄷ','ㅌ'),'d':('ㄷ','ㄷ'),
+     'n':('ㄴ','ㄴ'),'h':('ㅎ','ㅎ'),'b':('ㅂ','ㅂ'),'p':('ㅍ','ㅍ'),'m':('ㅁ','ㅁ'),'r':('ㄹ','ㄹ'),
+     'j':('ㅈ','ㅈ'),'f':('ㅎ','ㅎ'),'w':('ㅇ','ㅇ'),'y':('ㅇ','ㅇ'),'ch':('ㅈ','ㅊ'),'sh':('ㅅ','ㅅ'),'ts':('ㅆ','ㅆ')}
+import unicodedata
+def romaji_ko(word, first=True):
+    w = unicodedata.normalize('NFD', word.lower())
+    w = ''.join(ch for ch in w if not unicodedata.combining(ch))
+    w = re.sub(r'[^a-z]', '', w)
+    w = re.sub(r'ou', 'o', w); w = re.sub(r'oo', 'o', w); w = re.sub(r'uu', 'u', w)
+    out = []; i = 0
+    while i < len(w):
+        rest = w[i:]
+        # 받침 ㅅ (촉음) / ㄴ (ん)
+        if len(rest) > 1 and rest[0] == rest[1] and rest[0] not in 'aeioun' or rest.startswith('tch'):
+            if not out: return None
+            out[-1] = addjong(out[-1], 'ㅅ'); i += 1; continue
+        if (rest[0] == 'n' and (len(rest) == 1 or rest[1] not in 'aeiouy')) or \
+           (rest[0] == 'm' and len(rest) > 1 and rest[1] in 'bpm'):
+            if not out: return None
+            out[-1] = addjong(out[-1], 'ㄴ'); i += 1; first = False; continue
+        m = re.match(r'(ch|sh|ts|[kgsztdnhbpmrjfwy])?(y)?([aeiou])', rest)
+        if not m: return None
+        c, y, v = m.groups()
+        if c in ('ch', 'sh', 'j') and not y:  # chi/shi/ji + 이중모음은 ya/yu/yo 처럼
+            vv = {'a':'ㅑ','u':'ㅠ','o':'ㅛ','e':'ㅔ','i':'ㅣ'}[v] if c != 'j' or True else None
+            if c in ('ch','j'): vv = {'a':'ㅏ','u':'ㅜ','o':'ㅗ','e':'ㅔ','i':'ㅣ'}[v]
+            if c == 'sh': vv = {'a':'ㅑ','u':'ㅠ','o':'ㅛ','e':'ㅖ','i':'ㅣ'}[v]
+        elif y:
+            if v not in YV: return None
+            vv = YV[v]
+        elif c == 'y':
+            if v not in YV: return None
+            vv = YV[v]; c = None
+        elif c == 'w':
+            vv = 'ㅘ' if v == 'a' else V[v]; c = None
+        else:
+            vv = V[v]
+        if c == 's' and v == 'u': vv = 'ㅡ'
+        if c == 'z' and v == 'u': vv = 'ㅡ'
+        if c == 'ts' and v == 'u': vv = 'ㅡ'
+        if c is None: cho = 'ㅇ'
+        else: cho = C[c][0 if first else 1]
+        out.append(syl(cho, vv)); first = False
+        i += m.end()
+    return ''.join(out) if out else None
+
+def to_hangul(name):
+    if not name: return ''
+    parts = re.split(r'[\s\-]+', name.strip())
+    res = []
+    for n, p in enumerate(parts):
+        k = romaji_ko(p, n == 0)
+        if k is None: return ''
+        res.append(k)
+    return ''.join(res)
+
+auto = 0
+for m in merged:
+    if not m['ko']:
+        k = to_hangul(m['en'])
+        if k: m['ko'] = k; auto += 1
+
+def dist(a1, o1, a2, o2):
+    x = (o2-o1) * math.cos(math.radians((a1+a2)/2)) * 111320
+    y = (a2-a1) * 110540
+    return math.hypot(x, y)
+
+grid = {}
+for i, s in enumerate(stations):
+    grid.setdefault((int(s['lat']*50), int(s['lon']*50)), []).append(i)
+def nearest_station(lat, lon):
+    best, bd = -1, 1e9
+    gy, gx = int(lat*50), int(lon*50)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            for i in grid.get((gy+dy, gx+dx), []):
+                d = dist(lat, lon, stations[i]['lat'], stations[i]['lon'])
+                if d < bd: best, bd = i, d
+    return best, bd
+
+# ---------- 운영시간 ----------
+def hours(t):
+    oh = (t.get('opening_hours') or '').strip().rstrip(';').strip()
+    if not oh: return None
+    if oh == '24/7': return '24'
+    m = re.fullmatch(r'(?:Mo-Su(?:,PH)?\s+)?(\d\d):(\d\d)-(\d\d):(\d\d)', oh)
+    if m:
+        a, b, c, d = map(int, m.groups())
+        return [a*60+b, c*60+d]
+    return oh  # 복잡한 형식은 글자 그대로 보여준다
+
+# ---------- 편의점 브랜드 ----------
+BRANDS = [
+    (r'LAWSON STORE 100|ローソンストア100', '로손 스토어 100'),
+    (r'NATURAL LAWSON|ナチュラルローソン', '내추럴 로손'),
+    (r'LAWSON|ローソン', '로손'),
+    (r'7-ELEVEN|7-Eleven|セブン-イレブン|セブンイレブン', '세븐일레븐'),
+    (r'FamilyMart|ファミリーマート', '패밀리마트'),
+    (r'MINISTOP|ミニストップ', '미니스톱'),
+    (r'NewDays', '뉴데이즈'),
+    (r'Daily YAMAZAKI|デイリーヤマザキ', '데일리 야마자키'),
+    (r'ヤマザキショップ|YAMAZAKI SHOP', '야마자키 숍'),
+    (r'スリーエフ', '스리에프'),
+    (r'ポプラ|POPLAR', '포플러'),
+    (r'セイコーマート|Seicomart', '세이코마트'),
+]
+STRIP = re.compile(r'^(LAWSON STORE 100|ローソンストア100|NATURAL LAWSON|ナチュラルローソン|LAWSON\+スリーエフ|LAWSON|ローソン|7-ELEVEN|7-Eleven|セブン-イレブン|セブンイレブン|FamilyMart|ファミリーマート|MINISTOP|ミニストップ|NewDays|Daily YAMAZAKI|デイリーヤマザキ|ヤマザキショップ|スリーエフ)\s*')
+
+BAD_NAMES = {'改札内', '改札外', '南改札', '北改札', '東改札', '西改札', 'Public toilets', 'Public Toilets', 'toilets', 'Toilets', 'トイレ', '公衆トイレ', '公衆便所', 'だれでもトイレ'}
+
+toilets, skipped = [], {'중국어 데이터': 0, '출입 금지': 0}
+for e in els:
+    t = e.get('tags', {})
+    lat, lon = ll(e)
+    if lat is None: continue
+    if t.get('amenity') == 'toilets':
+        if chinese(t.get('name')): skipped['중국어 데이터'] += 1; continue
+        if t.get('access') in ('private', 'no'): skipped['출입 금지'] += 1; continue
+        f = 0
+        if t.get('fee') == 'yes': f |= 2
+        if t.get('wheelchair') in ('yes', 'designated') or t.get('toilets:wheelchair') == 'yes': f |= 4
+        if t.get('changing_table') in ('yes', 'limited'): f |= 8
+        if t.get('ostomate') == 'yes' or t.get('toilets:ostomate') == 'yes': f |= 64
+        if t.get('access') == 'customers': f |= 32
+        if t.get('male') == 'yes' and t.get('female') == 'yes': f |= 128
+        elif t.get('unisex') == 'yes': f |= 256
+        txt = ' '.join(t.get(k, '') for k in ('name', 'description', 'note', 'location'))
+        if '改札内' in txt: f |= 512
+        elif '改札外' in txt: f |= 1024
+        h = hours(t)
+        if h == '24': f |= 16
+        name = t.get('name:ja') or t.get('name') or ''
+        if name in BAD_NAMES: name = ''
+        rec = dict(k='t', lat=lat, lon=lon, f=f, ja=name, h=h, lv=t.get('level', ''))
+        toilets.append(rec)
+    elif t.get('shop') == 'convenience':
+        b = t.get('brand', '') ; n = t.get('name', '')
+        if chinese(b) or chinese(n): skipped['중국어 데이터'] += 1; continue
+        ko = ''
+        for pat, k in BRANDS:
+            if re.search(pat, b) or re.search(pat, n): ko = k; break
+        branch = STRIP.sub('', n).strip()
+        if branch == n and ko: branch = ''
+        h = hours(t)
+        f = 0
+        if h in (None, '24'): f |= 16  # 일본 편의점은 거의 24시간. 다른 시간이 적혀 있을 때만 예외
+        if not ko and not n: ko = ''
+        toilets.append(dict(k='c', lat=lat, lon=lon, f=f, ja=branch if ko else n, ko=ko, h=None if h == '24' else h, lv=''))
+
+# 같은 곳이 두 번 들어간 것(점 + 건물 모양 등)은 15m 안이면 하나로 합친다
+keep, cells, dup = [], {}, 0
+for r in toilets:
+    key = (int(r['lat'] * 3000), int(r['lon'] * 3000))
+    found = None
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            for o in cells.get((key[0]+dy, key[1]+dx), []):
+                if o['k'] == r['k'] and o.get('ko', '') == r.get('ko', '') and dist(o['lat'], o['lon'], r['lat'], r['lon']) < 15:
+                    found = o; break
+    if found:
+        found['f'] |= r['f']
+        if r['f'] & 2 == 0 and found['f'] & 2 and r['k'] == 't': pass
+        found['ja'] = found['ja'] or r['ja']; found['h'] = found['h'] or r['h']; found['lv'] = found['lv'] or r['lv']
+        dup += 1
+    else:
+        keep.append(r); cells.setdefault(key, []).append(r)
+toilets = keep
+skipped['겹친 것'] = dup
+
+# 역 정보 붙이기
+for r in toilets:
+    i, d = nearest_station(r['lat'], r['lon'])
+    r['s'] = i if d < 1500 else -1
+
+# 압축된 형태로 쓰기
+st_out = [[s['ko'], s['ja'], s['en'], round(s['lat'], 5), round(s['lon'], 5)] for s in stations]
+pl_out = []
+for r in toilets:
+    row = [0 if r['k'] == 't' else 1, round(r['lat'], 5), round(r['lon'], 5), r['f'], r['s'], r['ja']]
+    extra = [r.get('ko', ''), r['h'] if r['h'] is not None else 0, r['lv']]
+    while extra and extra[-1] in ('', 0, None): extra.pop()
+    pl_out.append(row + extra if extra else row)
+
+today = datetime.date.today().isoformat()
+with open(OUT, 'w', encoding='utf-8') as fp:
+    fp.write('// OpenStreetMap 데이터 (c) OpenStreetMap contributors, ODbL. 만든 날: %s\n' % today)
+    fp.write('// P: [종류(0 화장실,1 편의점), 위도, 경도, 플래그, 가까운역, 일본어이름, 한국어브랜드, 시간, 층]\n')
+    fp.write('window.DATA_DATE=%s;\n' % json.dumps(today))
+    fp.write('window.ST=%s;\n' % json.dumps(st_out, ensure_ascii=False, separators=(',', ':')))
+    fp.write('window.P=%s;\n' % json.dumps(pl_out, ensure_ascii=False, separators=(',', ':')))
+
+print('역', len(stations), '(한국어 이름', sum(1 for s in stations if s['ko']), ', 그중 로마자에서 자동 변환', auto, ')')
+print('화장실', sum(1 for r in toilets if r['k'] == 't'), '편의점', sum(1 for r in toilets if r['k'] == 'c'))
+print('뺀 것', skipped, '파일 크기', os.path.getsize(OUT)//1024, 'KB')
