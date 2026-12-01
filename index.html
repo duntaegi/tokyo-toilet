@@ -237,7 +237,7 @@ body.full #chips{display:none}
 <script src="data.js"></script>
 <script src="firebase-config.js"></script>
 <script>
-const APP_VER = 'v18';
+const APP_VER = 'v19';
 const CONTACT = 'duntaegi@gmail.com';   // 문의 이메일 (스토어에도 같은 주소)
 const $ = s => document.querySelector(s);
 
@@ -736,7 +736,7 @@ function askLocation() {
   $('#modalBox').innerHTML = `<div class="locask"><div class="locic"><i class="ti ti-navigation"></i></div>
     <h3>위치 정보를 허용할까요?</h3>
     <p>허용하면 지금 있는 곳에서<br>가장 가까운 화장실을 바로 찾아드려요.</p>
-    <p class="small">위치는 폰 안에서만 쓰고,<br>어디에도 보내지 않아요.</p></div>
+    <p class="small">위치는 폰 안에서만 쓰고, 어디에도 보내지 않아요.</p></div>
     <div class="fixbtns"><button class="fb2" id="locLater">나중에</button><button class="fb1" id="locOk">허용하기</button></div>`;
   $('#modal').classList.add('show');
   $('#locLater').onclick = () => { localStorage.setItem('toilet.locLater', '1'); $('#modal').classList.remove('show'); };
