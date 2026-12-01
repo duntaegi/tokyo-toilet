@@ -109,7 +109,9 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .dmore{display:flex;align-items:center;justify-content:center;gap:4px;width:calc(100% - 32px);height:40px;margin:-8px 16px 16px;border-radius:12px;font-size:15px;font-weight:500;color:var(--blue)}
 .dmore i{font-size:17px}
 .dmore:active{background:var(--fill)}
-#sheet.dopen .dmore{display:none}
+.dmore span{display:flex;align-items:center;gap:4px}
+#sheet.dopen .dmore .d1,#sheet:not(.dopen) .dmore .d2{display:none}
+#sheet:not(.dopen) .dmore~*{visibility:hidden}
 #sheet:not(.dopen) #detail{overflow:hidden}
 .act{flex:1;height:58px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--card)}
 .act b{font-size:16px;font-weight:600}
@@ -244,7 +246,7 @@ body.full #chips{display:none}
 <script src="data.js"></script>
 <script src="firebase-config.js"></script>
 <script>
-const APP_VER = 'v23';
+const APP_VER = 'v24';
 const CONTACT = 'duntaegi@gmail.com';   // 문의 이메일 (스토어에도 같은 주소)
 const $ = s => document.querySelector(s);
 
@@ -682,7 +684,7 @@ function openDetail(it, fromMap) {
         <b><i class="ti ti-walk"></i> ${walkMin(d)}분</b><span>${fmtDist(d)} · 길 안내</span></a>
       ${st ? `<div class="act"><b class="${st.c}">${st.big}</b><span>${st.small}</span></div>` : ''}
     </div>
-    <button class="dmore" id="dMore">더 보기<i class="ti ti-chevron-down"></i></button>
+    <button class="dmore" id="dMore"><span class="d1">더 보기<i class="ti ti-chevron-down"></i></span><span class="d2">접기<i class="ti ti-chevron-up"></i></span></button>
     ${info.length ? `<div class="lbl">알아두기</div><div class="group mb">${info.map(x => `<div class="li"><div class="sq" style="background:${x[1]}"><i class="ti ${x[0]}"></i></div><div>${x[2]}</div></div>`).join('')}</div>` : ''}
     ${it.k === 1 || it.k === 2 ? PHRASE : ''}
     <div id="cm"></div>
@@ -690,7 +692,7 @@ function openDetail(it, fromMap) {
       : `<div class="nofac">등록된 시설 정보가 아직 없어요</div>`}` : ''}
     <div id="fix"></div>`;
   $('#xBtn').onclick = closeDetail;
-  $('#dMore').onclick = () => setDOpen(true);
+  $('#dMore').onclick = () => setDOpen(!dOpen);
   dOpen = false; sheet.classList.remove('dopen');
   if (window.cmRender) cmRender(it);
   $('#listPane').hidden = true; $('#detailPane').hidden = false;
