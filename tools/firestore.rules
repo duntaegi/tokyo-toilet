@@ -95,6 +95,8 @@ service cloud.firestore {
     match /blocked/{uid} { allow read, write: if isAdmin(); }
     // 관리자가 '실제로 없음'으로 없앤 핀: 누구나 읽고, 관리자만 쓰기
     match /removed/{pid} { allow read: if true; allow write: if isAdmin(); }
+    // '이 가게에서' 칸의 혜택 안내: 누구나 읽고, 관리자만 쓰기
+    match /perks/{id} { allow read: if true; allow write: if isAdmin(); }
 
     // 관리자 페이지: 모든 사진/신고 한꺼번에 보기
     match /{path=**}/thumbs/{ph} { allow read: if true; }

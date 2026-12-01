@@ -132,6 +132,14 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .phrase .p2{font-size:21px;font-weight:600;margin:7px 0 3px;line-height:1.35}
 .phrase .p3{font-size:13px;color:var(--muted)}
 .mb{margin-bottom:20px}
+.nw{white-space:nowrap;letter-spacing:-.3px}
+/* 이 가게에서: 관리자가 넣는 행사·쿠폰·보조배터리 안내 (맨 아래, 광고 느낌 덜 나게) */
+.perk .li{color:inherit;text-decoration:none}
+.perk .li:active{background:var(--fill)}
+.perk .pt{display:flex;align-items:center;gap:6px}
+.perk .ps{font-size:13px;color:var(--sub);line-height:1.4;margin-top:1px}
+.perk .pgo{margin-left:auto;padding-left:8px;font-size:14px;color:var(--blue);white-space:nowrap;display:flex;align-items:center}
+.ptag{font-size:10px;line-height:1;color:var(--sub);border:.5px solid var(--sep);border-radius:4px;padding:2px 4px;font-weight:400}
 .report{display:block;margin:2px auto 0;padding:8px 8px 16px;font-size:14px;color:var(--blue);text-align:center;text-decoration:none}
 .p2,.dja{font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo",sans-serif}
 
@@ -247,7 +255,7 @@ body.full #chips{display:none}
 <script src="data.js"></script>
 <script src="firebase-config.js"></script>
 <script>
-const APP_VER = 'v27';
+const APP_VER = 'v28';
 const CONTACT = 'duntaegi@gmail.com';   // 문의 이메일 (스토어에도 같은 주소)
 const $ = s => document.querySelector(s);
 
@@ -687,7 +695,7 @@ function openDetail(it, fromMap) {
   if (typeof it.h === 'string') info.push(['ti-clock', '#FF9500', '운영 시간<br>' + hoursKo(it.h)]);
   if (it.k === 1) info.push(['ti-info-circle', '#8E8E93', '대부분 빌려 쓸 수 있어요.<br>방범 때문에 화장실을<br>막아둔 지점도 있어요.']);
   if (it.k === 2) info.push(['ti-info-circle', '#8E8E93', '매장 안 손님용 화장실이에요.<br>보통 계산대 근처나 위층에 있고<br>영업시간에만 쓸 수 있어요.<br>화장실이 없는 경우도 있어요.'],
-    ['ti-shopping-cart', '#AF52DE', '물건을 사지 않아도 쓸 수 있어요.<br>온 김에 일본 마트 구경도<br>한번 해보세요!']);
+    ['ti-shopping-cart', '#AF52DE', '물건을 사지 않아도 쓸 수 있어요.<br><span class="nw">온 김에 일본 마트 구경도 한번 해보세요!</span>']);
   if (it.k === 0) info.push(['ti-moon', '#5856D6', '늦은 밤에는 문을 닫거나<br>어두워서 쓰기 어려울 수 있어요.'], ['ti-wind', '#8E8E93', '관리 상태에 따라<br>냄새가 날 수도 있어요.']);
   if (it.f & F.GEN) info.push(['ti-map-pin', '#FF9500', '역 안 안내판의<br>「トイレ」 표시를 따라가세요.']);
   if (it.k === 4) info.push(['ti-building-bank', '#30B0C7', '누구나 들어가서<br>화장실을 쓸 수 있어요.'], ['ti-clock', '#FF9500', '구청·출장소는 보통 평일 낮에 열어요.<br>주말·공휴일엔 닫는 곳이 많아요.']);
@@ -707,6 +715,7 @@ function openDetail(it, fromMap) {
     <div id="cm"></div>
     ${isToilet(it) && !(it.f & F.GEN) ? `<div class="lbl">시설</div>${fac.length ? `<div class="fac">${fac.map(f => `<div class="fa"><i class="ti ${f[0]}"></i>${f[1]}</div>`).join('')}</div>`
       : `<div class="nofac">등록된 시설 정보가 아직 없어요</div>`}` : ''}
+    <div id="perk"></div>
     <div id="fix"></div>`;
   $('#xBtn').onclick = closeDetail;
   $('#dMore').onclick = () => setDOpen(!dOpen);

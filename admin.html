@@ -40,6 +40,13 @@ h1{font-size:28px;margin:4px 4px 14px;letter-spacing:-.4px}
 #big{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;z-index:9}
 #big.show{display:flex}#big img{max-width:94%;max-height:90%;border-radius:10px}
 #msg{text-align:center;padding:40px 20px;color:var(--sub);line-height:1.7}
+#pkForm{background:var(--card);border-radius:12px;padding:14px;margin-bottom:12px;display:grid;gap:10px}
+#pkForm label{font-size:12px;color:var(--sub);display:grid;gap:4px}
+#pkForm input,#pkForm select,#pkForm textarea{font:inherit;font-size:15px;color:var(--text);background:var(--bg);border:0;border-radius:8px;padding:9px 10px}
+#pkForm textarea{min-height:60px;resize:vertical}
+#pkForm .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#pkForm .hint{font-size:12px;color:var(--muted);line-height:1.5}
+.off{opacity:.45}
 </style>
 </head>
 <body>
@@ -54,7 +61,19 @@ h1{font-size:28px;margin:4px 4px 14px;letter-spacing:-.4px}
       <div class="stat"><b id="sPl">-</b><span>투표받은 곳</span></div>
       <div class="stat"><b id="sFx">-</b><span>수정 요청</span></div>
     </div>
-    <div class="seg"><button data-t="ph" class="on">사진</button><button data-t="vo">투표</button><button data-t="fx">수정 요청</button><button data-t="rm">없앤 핀</button></div>
+    <div class="seg"><button data-t="ph" class="on">사진</button><button data-t="vo">투표</button><button data-t="fx">수정 요청</button><button data-t="rm">없앤 핀</button><button data-t="pk">혜택</button></div>
+    <div id="pkForm" hidden>
+      <div class="row2"><label>어느 가게에 보일까요<select id="pkB"><option value="cvs">모든 편의점</option><option value="seven">세븐일레븐</option><option value="lawson">로손</option><option value="family">패밀리마트</option><option value="mart">모든 대형 마트</option><option value="donki">돈키호테</option></select></label>
+      <label>아이콘<select id="pkIc"><option value="ti-discount-2">할인</option><option value="ti-ticket">쿠폰</option><option value="ti-battery-charging">보조배터리</option><option value="ti-gift">선물</option><option value="ti-info-circle">안내</option></select></label></div>
+      <label>제목<input id="pkTi" maxlength="30" placeholder="보조배터리 빌리기"></label>
+      <label>설명 (줄 바꿈은 엔터)<textarea id="pkTx" maxlength="120" placeholder="충전기가 있는 매장에서 빌리고&#10;다른 곳에 반납할 수 있어요."></textarea></label>
+      <div class="row2"><label>링크 (https:// 로 시작, 없어도 돼요)<input id="pkUrl" inputmode="url" placeholder="https://"></label>
+      <label>링크 버튼 글자<input id="pkGo" maxlength="8" placeholder="보기"></label></div>
+      <div class="row2"><label>표시<select id="pkTag"><option value="">없음 (그냥 정보)</option><option value="제휴">제휴 (수수료 받는 링크)</option><option value="광고">광고 (돈 받고 올린 것)</option></select></label>
+      <label>순서 (작을수록 위)<input id="pkO" type="number" value="1"></label></div>
+      <div class="hint">수수료나 돈을 받는 링크는 꼭 '제휴'나 '광고'로 표시해주세요. 로고는 허락받기 전엔 쓰지 않아요.</div>
+      <div style="display:flex;gap:8px"><button class="btn pri" id="pkSave"><i class="ti ti-check"></i><span>추가하기</span></button><button class="btn" id="pkCancel" hidden>새로 쓰기</button></div>
+    </div>
     <div class="list" id="list"></div>
   </div>
 </div>
@@ -100,13 +119,15 @@ au.onAuthStateChanged(auth, u => {
 });
 function alertMsg(t) { $('#msg').hidden = false; $('#msg').textContent = t; }
 
-let tab = 'ph', PH = [], PL = [], FX = [], BL = new Set(), RM = [];
+let tab = 'ph', PH = [], PL = [], FX = [], BL = new Set(), RM = [], PK = [], pkEdit = null;
+const PKB = {cvs: '모든 편의점', seven: '세븐일레븐', lawson: '로손', family: '패밀리마트', mart: '모든 대형 마트', donki: '돈키호테'};
 const FXK = {none: '화장실이 없어요', closed: '문이 닫혀 있었어요', place: '위치가 달라요', etc: '그 밖의 문제'};
 document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
   tab = b.dataset.t; document.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b)); render();
 });
 async function load() {
-  const [ps, pl, fx, bl, rm] = await Promise.all([fs.getDocs(fs.collectionGroup(db, 'thumbs')), fs.getDocs(fs.collection(db, 'places')), fs.getDocs(fs.collectionGroup(db, 'fixes')), fs.getDocs(fs.collection(db, 'blocked')), fs.getDocs(fs.collection(db, 'removed'))]);
+  const [ps, pl, fx, bl, rm, pk] = await Promise.all([fs.getDocs(fs.collectionGroup(db, 'thumbs')), fs.getDocs(fs.collection(db, 'places')), fs.getDocs(fs.collectionGroup(db, 'fixes')), fs.getDocs(fs.collection(db, 'blocked')), fs.getDocs(fs.collection(db, 'removed')), fs.getDocs(fs.collection(db, 'perks')).catch(() => null)]);
+  PK = []; pk?.forEach(d => PK.push({id: d.id, ...d.data()})); PK.sort((x, y) => (x.b > y.b ? 1 : x.b < y.b ? -1 : 0) || (x.o || 0) - (y.o || 0));
   RM = []; rm.forEach(d => RM.push({id: d.id, ...d.data()})); RM.sort((x, y) => (y.t?.toMillis?.() || 0) - (x.t?.toMillis?.() || 0));
   BL = new Set(); bl.forEach(d => BL.add(d.id));
   FX = []; fx.forEach(d => FX.push({ref: d.ref, pid: d.ref.parent.parent.id, ...d.data()}));
@@ -121,6 +142,17 @@ async function load() {
 }
 function render() {
   const L = $('#list');
+  $('#pkForm').hidden = tab !== 'pk';
+  if (tab === 'pk') {
+    if (!PK.length) { L.innerHTML = '<div class="empty">아직 혜택이 없어요.<br>위에서 적고 \'추가하기\'를 누르면<br>앱의 \'이 가게에서\' 칸에 바로 나와요.</div>'; return; }
+    L.innerHTML = PK.map((p, i) => `<div class="item${p.on ? '' : ' off'}">
+      <div class="m"><div class="t"><i class="ti ${esc(p.ic || '')}"></i> ${esc(p.ti || '')} ${p.tag ? `<span class="tag">${esc(p.tag)}</span>` : ''}</div>
+        <div class="s">${esc(PKB[p.b] || p.b)} · 순서 ${p.o || 0}${p.on ? '' : ' · 숨김'}<br>${esc(p.tx || '').replace(/\n/g, '<br>')}${p.url ? `<br><a href="${esc(p.url)}" target="_blank" rel="noopener" style="color:var(--blue)">${esc(p.go || '보기')} ›</a>` : ''}</div></div>
+      <div class="a"><button class="btn" data-pk="edit" data-i="${i}">고치기</button>
+        <button class="btn ${p.on ? '' : 'grn'}" data-pk="toggle" data-i="${i}">${p.on ? '숨기기' : '보이기'}</button>
+        <button class="btn red" data-act="pkdel" data-i="${i}">지우기</button></div></div>`).join('');
+    return;
+  }
   if (tab === 'ph') {
     if (!PH.length) { L.innerHTML = '<div class="empty">아직 올라온 사진이 없어요.</div>'; return; }
     L.innerHTML = PH.map((p, i) => { const pl = place(p.pid); return `<div class="item">
@@ -162,6 +194,14 @@ $('#list').onclick = async e => {
   const z = e.target.closest('.zoom');
   if (z) { const p = PH[+z.dataset.i]; $('#big img').src = p.d; $('#big').classList.add('show');
     const f = await fs.getDoc(fs.doc(db, 'places', p.pid, 'full', p.id)); if (f.exists()) $('#big img').src = f.data().d; return; }
+  const pb = e.target.closest('[data-pk]');
+  if (pb) {
+    const p = PK[+pb.dataset.i];
+    if (pb.dataset.pk === 'edit') { pkFill(p); scrollTo({top: 0, behavior: 'smooth'}); return; }
+    pb.disabled = true;
+    try { await fs.updateDoc(fs.doc(db, 'perks', p.id), {on: !p.on}); await load(); } catch (err) { console.error(err); pb.textContent = '실패'; }
+    return;
+  }
   const b = e.target.closest('[data-act]'); if (!b) return;
   if (!b.dataset.armed) { b.dataset.armed = 1; b.dataset.label = b.textContent; b.textContent = '한 번 더'; setTimeout(() => { if (b.isConnected) { b.textContent = b.dataset.label; delete b.dataset.armed; } }, 3000); return; }
   b.disabled = true;
@@ -174,6 +214,7 @@ $('#list').onclick = async e => {
       w.delete(p.ref); w.delete(fs.doc(db, 'places', p.pid, 'full', p.id)); await w.commit();
     }
     if (act === 'fxdone') await fs.deleteDoc(FX[i].ref);
+    if (act === 'pkdel') await fs.deleteDoc(fs.doc(db, 'perks', PK[i].id));
     if (act === 'remove') await fs.setDoc(fs.doc(db, 'removed', b.dataset.p), {t: fs.serverTimestamp()});
     if (act === 'restore') await fs.deleteDoc(fs.doc(db, 'removed', b.dataset.p));
     if (act === 'block') await fs.setDoc(fs.doc(db, 'blocked', b.dataset.u), {t: fs.serverTimestamp()});
@@ -186,6 +227,28 @@ $('#list').onclick = async e => {
   } catch (err) { console.error(err); b.textContent = '실패'; }
 };
 $('#big').onclick = () => $('#big').classList.remove('show');
+// 혜택 적기 / 고치기
+const PKF = {b: '#pkB', ic: '#pkIc', ti: '#pkTi', tx: '#pkTx', url: '#pkUrl', go: '#pkGo', tag: '#pkTag', o: '#pkO'};
+function pkFill(p) {
+  pkEdit = p ? p.id : null;
+  for (const k in PKF) $(PKF[k]).value = p ? (p[k] ?? '') : {b: 'cvs', ic: 'ti-discount-2', tag: '', o: 1}[k] ?? '';
+  $('#pkSave span').textContent = p ? '고친 내용 저장' : '추가하기';
+  $('#pkCancel').hidden = !p;
+}
+$('#pkCancel').onclick = () => pkFill(null);
+$('#pkSave').onclick = async () => {
+  const d = {}; for (const k in PKF) d[k] = $(PKF[k]).value.trim();
+  d.o = Number(d.o) || 0;
+  if (!d.ti) { alert('제목을 적어주세요.'); return; }
+  if (d.url && !/^https:\/\/\S+$/.test(d.url)) { alert('링크는 https:// 로 시작해야 해요.'); return; }
+  const btn = $('#pkSave'); btn.disabled = true;
+  try {
+    if (pkEdit) await fs.updateDoc(fs.doc(db, 'perks', pkEdit), {...d, t: fs.serverTimestamp()});
+    else await fs.addDoc(fs.collection(db, 'perks'), {...d, on: true, t: fs.serverTimestamp()});
+    pkFill(null); await load();
+  } catch (err) { console.error(err); alert('저장하지 못했어요. 보안 규칙을 확인해주세요.'); }
+  btn.disabled = false;
+};
 </script>
 </body>
 </html>

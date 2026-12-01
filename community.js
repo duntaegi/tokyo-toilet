@@ -66,8 +66,10 @@ function ago(ms) {
 async function loadVotes() {
   try {
     const {fs, db} = await fbLoad();
-    const [snap, rm] = await Promise.all([fs.getDocs(fs.collection(db, 'places')), fs.getDocs(fs.collection(db, 'removed'))]);
+    const [snap, rm, pk] = await Promise.all([fs.getDocs(fs.collection(db, 'places')), fs.getDocs(fs.collection(db, 'removed')), fs.getDocs(fs.collection(db, 'perks')).catch(() => null)]);
     snap.forEach(d => { VOTES[d.id] = d.data(); });
+    if (pk) { PERKS = []; pk.forEach(d => { const x = d.data(); if (x.on) PERKS.push(x); });
+    localStorage.setItem('toilet.perks', JSON.stringify(PERKS)); }
     const ids = []; rm.forEach(d => ids.push(d.id));
     REMOVED = new Set(ids); localStorage.setItem('toilet.removed', JSON.stringify(ids));
     drawMarkers();
@@ -115,6 +117,29 @@ function cmRender(it) {
   });
   loadPhotos(it);
   fixRender(it);
+  perkRender(it);
+}
+
+// '이 가게에서' 칸: 관리자 페이지에서 적은 행사·쿠폰·보조배터리 안내
+//   perks/{id} { b: 가게 종류, ic: 아이콘, ti: 제목, tx: 설명, url, go: 버튼 글자, tag: ''|'제휴'|'광고', on, o: 순서 }
+//   b: cvs 모든 편의점 / seven / lawson / family / mart 모든 대형 마트 / donki
+let PERKS = JSON.parse(localStorage.getItem('toilet.perks') || '[]');
+const PERK_IC = {'ti-discount-2': '#FF3B30', 'ti-ticket': '#FF9500', 'ti-battery-charging': '#34C759', 'ti-gift': '#AF52DE', 'ti-info-circle': '#007AFF'};
+const BRAND_OF = [[/세븐일레븐/, 'seven'], [/로손/, 'lawson'], [/패밀리마트/, 'family'], [/돈키호테/, 'donki']];
+function perkRender(it) {
+  const box = $('#perk'); if (!box) return;
+  const bs = it.k === 1 ? ['cvs'] : it.k === 2 ? ['mart'] : [];
+  for (const [re, b] of BRAND_OF) if (re.test(it.ko || '')) bs.push(b);
+  const list = PERKS.filter(p => bs.includes(p.b)).sort((x, y) => (x.o || 0) - (y.o || 0));
+  if (!list.length) { box.innerHTML = ''; return; }
+  const safe = u => /^https:\/\//.test(u || '') ? u : '';
+  box.innerHTML = `<div class="lbl">이 가게에서</div><div class="group mb perk">${list.map(p => {
+    const u = safe(p.url), tag = p.tag ? `<span class="ptag">${esc(p.tag)}</span>` : '';
+    const inner = `<div class="sq" style="background:${PERK_IC[p.ic] || '#8E8E93'}"><i class="ti ${PERK_IC[p.ic] ? p.ic : 'ti-info-circle'}"></i></div>
+      <div><div class="pt">${esc(p.ti || '')}${tag}</div>${p.tx ? `<div class="ps">${esc(p.tx).replace(/\n/g, '<br>')}</div>` : ''}</div>
+      ${u ? `<span class="pgo">${esc(p.go || '보기')}<i class="ti ti-chevron-right"></i></span>` : ''}`;
+    return u ? `<a class="li" href="${esc(u)}" target="_blank" rel="noopener sponsored">${inner}</a>` : `<div class="li">${inner}</div>`;
+  }).join('')}</div>`;
 }
 
 async function vote(it, v) {
