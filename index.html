@@ -106,6 +106,11 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .dja{font-size:13px;color:var(--muted);margin-top:2px}
 .xbtn{width:30px;height:30px;border-radius:50%;background:var(--fill);color:var(--sub);display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
 .acts{display:flex;gap:10px;padding:0 16px 20px}
+.dmore{display:flex;align-items:center;justify-content:center;gap:4px;width:calc(100% - 32px);height:40px;margin:-8px 16px 16px;border-radius:12px;font-size:15px;font-weight:500;color:var(--blue)}
+.dmore i{font-size:17px}
+.dmore:active{background:var(--fill)}
+#sheet.dopen .dmore{display:none}
+#sheet:not(.dopen) #detail{overflow:hidden}
 .act{flex:1;height:58px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--card)}
 .act b{font-size:16px;font-weight:600}
 .act span{font-size:12px;color:var(--sub)}
@@ -239,7 +244,7 @@ body.full #chips{display:none}
 <script src="data.js"></script>
 <script src="firebase-config.js"></script>
 <script>
-const APP_VER = 'v22';
+const APP_VER = 'v23';
 const CONTACT = 'duntaegi@gmail.com';   // 문의 이메일 (스토어에도 같은 주소)
 const $ = s => document.querySelector(s);
 
@@ -504,7 +509,22 @@ function miniH() { return rowsH(1); }   // 아래로 내리면 1줄
 function peekH() { return rowsH(2); }
 // 모두 보기: 시트 윗변을 검색창 바로 아래에 맞춘다
 function fullH() { return innerHeight - ($('#sbox').getBoundingClientRect().bottom + 10); }
-function detailH() { return Math.min(innerHeight * 0.72, $('#detail').scrollHeight + 22); }
+let dOpen = false;
+function detailH() {
+  const b = $('#dMore');
+  if (!dOpen && b) return Math.round(b.offsetTop + b.offsetHeight - $('#detail').offsetTop + $('#grab').offsetHeight + 6 + sb());
+  return Math.min(innerHeight * 0.72, $('#detail').scrollHeight + 22);
+}
+// 상세 펼치기/접기. 펼쳐서 핀이 시트에 가리면 지도를 살짝 올린다
+function setDOpen(v) {
+  dOpen = v; sheet.classList.toggle('dopen', v);
+  if (!v) $('#detail').scrollTop = 0;
+  setMode('detail');
+  if (v && cur) {
+    const y = map.project([cur.lon, cur.lat]).y, room = innerHeight - detailH();
+    if (y > room - 40) map.panBy([0, y - (150 + room) / 2], {duration: 400});
+  }
+}
 function heightOf(m) { return m === 'mini' ? miniH() : m === 'peek' ? peekH() : m === 'full' ? fullH() : detailH(); }
 const wide = () => innerWidth >= 700;
 // 내 위치 버튼과 지도 출처 글자를 시트 바로 위에 붙인다
@@ -533,7 +553,12 @@ addEventListener('resize', () => setMode(mode));
 
 // 다 끌고 나서 가장 가까운 높이(작게 / 반쯤 / 전체)로 붙인다
 function snap(dy, startH) {
-  if (mode === 'detail') { if (dy > 70) closeDetail(); else setMode('detail'); return; }
+  if (mode === 'detail') {
+    if (dy < -40 && !dOpen) setDOpen(true);
+    else if (dy > 70) { if (dOpen) setDOpen(false); else closeDetail(); }
+    else setMode('detail');
+    return;
+  }
   const h = sheet.offsetHeight;
   let best = mode, bd = 1e9;
   for (const m of ORDER) { const d = Math.abs(heightOf(m) - h); if (d < bd) { bd = d; best = m; } }
@@ -564,7 +589,7 @@ sheet.addEventListener('touchmove', e => {
   if (!tDecided) {
     if (Math.abs(y - tY) < 6) return;
     tDecided = true;
-    const canScroll = tScroll && (mode === 'full' || mode === 'detail') && tScroll.scrollHeight > tScroll.clientHeight + 2;
+    const canScroll = tScroll && (mode === 'full' || (mode === 'detail' && dOpen)) && tScroll.scrollHeight > tScroll.clientHeight + 2;
     tDrag = !canScroll || (tScroll.scrollTop <= 0 && y > tY);
     if (tDrag) { tY = y; sheet.classList.add('drag'); }
   }
@@ -603,7 +628,7 @@ function dEnd(e) {
   const dy = e.clientY - dragY; dragY = null;
   sheet.classList.remove('drag');
   if (!moved) {
-    if (mode === 'detail') setMode('detail');
+    if (mode === 'detail') setDOpen(!dOpen);
     else setMode(mode === 'full' ? 'peek' : mode === 'mini' ? 'peek' : 'full');
     return;
   }
@@ -617,7 +642,7 @@ function dEnd(e) {
   el.addEventListener('pointercancel', dEnd);
 });
 // 손가락으로 손잡이를 톡 누르면 한 단계 올리기
-$('#grab').addEventListener('click', e => { if (e.pointerType === 'mouse') return; if (mode === 'mini') setMode('peek'); else if (mode === 'peek') setMode('full'); else if (mode === 'full') setMode('peek'); });
+$('#grab').addEventListener('click', e => { if (e.pointerType === 'mouse') return; if (mode === 'detail') setDOpen(!dOpen); else if (mode === 'mini') setMode('peek'); else if (mode === 'peek') setMode('full'); else if (mode === 'full') setMode('peek'); });
 
 /* ---------- 상세 ---------- */
 let selMarker = null, cur = null;
@@ -657,6 +682,7 @@ function openDetail(it, fromMap) {
         <b><i class="ti ti-walk"></i> ${walkMin(d)}분</b><span>${fmtDist(d)} · 길 안내</span></a>
       ${st ? `<div class="act"><b class="${st.c}">${st.big}</b><span>${st.small}</span></div>` : ''}
     </div>
+    <button class="dmore" id="dMore">더 보기<i class="ti ti-chevron-down"></i></button>
     ${info.length ? `<div class="lbl">알아두기</div><div class="group mb">${info.map(x => `<div class="li"><div class="sq" style="background:${x[1]}"><i class="ti ${x[0]}"></i></div><div>${x[2]}</div></div>`).join('')}</div>` : ''}
     ${it.k === 1 || it.k === 2 ? PHRASE : ''}
     <div id="cm"></div>
@@ -664,6 +690,8 @@ function openDetail(it, fromMap) {
       : `<div class="nofac">등록된 시설 정보가 아직 없어요</div>`}` : ''}
     <div id="fix"></div>`;
   $('#xBtn').onclick = closeDetail;
+  $('#dMore').onclick = () => setDOpen(true);
+  dOpen = false; sheet.classList.remove('dopen');
   if (window.cmRender) cmRender(it);
   $('#listPane').hidden = true; $('#detailPane').hidden = false;
   $('#detail').scrollTop = 0;
@@ -675,10 +703,12 @@ function openDetail(it, fromMap) {
   selMarker.getElement().style.background = COL[it.k];
   const hasMe = inTokyo(me) && dist(me.lat, me.lng, it.lat, it.lon) < 5000;
   setRoute(hasMe ? [[me.lng, me.lat], [it.lon, it.lat]] : null);
-  const pts = hasMe ? [[me.lng, me.lat], [it.lon, it.lat]] : [[it.lon, it.lat]];
+  // 내 위치와 가까울 때만 둘 다 보이게 맞추고, 멀면 그 장소를 크게 보여준다
+  const both = hasMe && dist(me.lat, me.lng, it.lat, it.lon) <= 700;
+  const pts = both ? [[me.lng, me.lat], [it.lon, it.lat]] : [[it.lon, it.lat]];
   const lo = [Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1]))], hi = [Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))];
   map.fitBounds([lo, hi], {padding: {top: 170, bottom: detailH() + 30, left: 50, right: 50},
-    maxZoom: hasMe ? 17 : Math.max(map.getZoom(), 16.5), duration: 600});
+    maxZoom: both ? 17 : Math.max(map.getZoom(), 16.5), duration: 600});
 }
 function setRoute(c) {
   if (!mapReady) return;
@@ -687,7 +717,7 @@ function setRoute(c) {
 function closeDetail() {
   cur = null;
   if (selMarker) { selMarker.remove(); selMarker = null; }
-  setRoute(null);
+  setRoute(null); dOpen = false; sheet.classList.remove('dopen');
   $('#detailPane').hidden = true; $('#listPane').hidden = false;
   setMode('peek');
 }
