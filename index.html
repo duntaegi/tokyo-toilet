@@ -81,6 +81,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .peek .scroll{overflow:hidden}
 /* 처음 높이에서는 2줄만 남기고 카드 아래 모서리까지 깔끔하게 */
 #sheet.peek #list .row:nth-child(n+3){display:none}
+#sheet.mini #list .row:nth-child(n+2){display:none}
 .group{background:var(--card);border-radius:12px;margin:0 16px;overflow:hidden}
 .row{display:flex;align-items:center;gap:12px;padding:10px 14px;width:100%;text-align:left}
 .row+.row{border-top:.5px solid var(--sep)}
@@ -149,6 +150,12 @@ body.full #chips{display:none}
   background:rgba(30,30,30,.9);color:#fff;font-size:14px;line-height:1.45;padding:10px 16px;border-radius:12px;text-align:center;
   opacity:0;pointer-events:none;transition:opacity .25s}
 #toast.show{opacity:1}
+/* 처음 위치 허용 안내 */
+.locask{text-align:center;padding:6px 20px 4px}
+.locic{width:64px;height:64px;border-radius:50%;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-size:30px;margin:6px auto 14px}
+.locask h3{margin:0 0 8px!important;font-size:21px}
+.locask p{margin:0 0 10px!important;font-size:15px!important;color:var(--text)!important}
+.locask p.small{font-size:13px!important;color:var(--sub)!important}
 /* 정보가 틀렸나요? 알려 주기 */
 .fixf{padding:4px 0}
 .fo{display:flex;align-items:center;gap:12px;padding:11px 14px;font-size:15px;cursor:pointer}
@@ -230,7 +237,7 @@ body.full #chips{display:none}
 <script src="data.js"></script>
 <script src="firebase-config.js"></script>
 <script>
-const APP_VER = 'v17';
+const APP_VER = 'v18';
 const CONTACT = 'duntaegi@gmail.com';   // 문의 이메일 (스토어에도 같은 주소)
 const $ = s => document.querySelector(s);
 
@@ -473,9 +480,11 @@ const _probe = document.createElement('div');
 _probe.style.cssText = 'position:fixed;left:0;top:0;width:0;visibility:hidden;pointer-events:none;padding-top:var(--st);padding-bottom:var(--sb)';
 document.body.appendChild(_probe);
 function sb() { return parseFloat(getComputedStyle(_probe).paddingBottom) || 0; }
-function miniH() { return 20 + 30 + 30 + sb(); }
+// 목록 n줄이 카드 아래 모서리까지 딱 보이는 높이. 카드 밑 회색 여백은 전보다 반으로
+function rowsH(n) { const r = $('#list .row'), top = $('#listScroll').offsetTop || 78; return top + n * (r ? r.offsetHeight : 62) + Math.round((16 + sb()) / 2); }
+function miniH() { return rowsH(1); }   // 아래로 내리면 1줄
 // 처음엔 가까운 곳 2개만 보이는 높이
-function peekH() { const r = $('#list .row'), top = $('#listScroll').offsetTop || 78; return top + 2 * (r ? r.offsetHeight : 62) + 16 + sb(); }
+function peekH() { return rowsH(2); }
 // 모두 보기: 시트 윗변을 검색창 바로 아래에 맞춘다
 function fullH() { return innerHeight - ($('#sbox').getBoundingClientRect().bottom + 10); }
 function detailH() { return Math.min(innerHeight * 0.72, $('#detail').scrollHeight + 22); }
@@ -495,6 +504,7 @@ function setMode(m) {
   mode = m;
   document.body.classList.toggle('full', m === 'full' && !wide());
   sheet.classList.toggle('peek', m === 'peek' || m === 'mini');
+  sheet.classList.toggle('mini', m === 'mini');
   const h = heightOf(m);
   sheet.style.height = h + 'px';
   $('#moreBtn').textContent = m === 'full' ? '접기' : '모두 보기';
@@ -520,6 +530,7 @@ function dragTo(h) {
   h = Math.max(miniH() - 20, Math.min(fullH(), h));
   sheet.style.height = h + 'px';
   sheet.classList.toggle('peek', h <= peekH() + 4);   // 끌어 올리면 나머지 줄이 보이게
+  sheet.classList.toggle('mini', h <= miniH() + 4);
   placeFloat(h, true);
 }
 
@@ -721,7 +732,23 @@ setMode('peek');
 if (document.fonts) document.fonts.ready.then(() => { if (mode === 'peek') setMode('peek'); });
 // 이미 위치 권한을 허락했으면 바로 내 위치로, 아니면 버튼을 누를 때 묻는다
 // 위치 권한을 이미 허락한 경우에만 조용히 내 위치로. 처음 여는 사람에게는 묻지 않고, 버튼을 누를 때 묻는다
-if (navigator.permissions) navigator.permissions.query({name: 'geolocation'}).then(r => { if (r.state === 'granted') locate(true, true); }).catch(() => {});
+function askLocation() {
+  $('#modalBox').innerHTML = `<div class="locask"><div class="locic"><i class="ti ti-navigation"></i></div>
+    <h3>위치 정보를 허용할까요?</h3>
+    <p>허용하면 지금 있는 곳에서<br>가장 가까운 화장실을 바로 찾아드려요.</p>
+    <p class="small">위치는 폰 안에서만 쓰고,<br>어디에도 보내지 않아요.</p></div>
+    <div class="fixbtns"><button class="fb2" id="locLater">나중에</button><button class="fb1" id="locOk">허용하기</button></div>`;
+  $('#modal').classList.add('show');
+  $('#locLater').onclick = () => { localStorage.setItem('toilet.locLater', '1'); $('#modal').classList.remove('show'); };
+  $('#locOk').onclick = () => { $('#modal').classList.remove('show'); locate(true); };
+}
+// 이미 허용했으면 조용히 내 위치로, 아직 안 물어봤으면 먼저 안내 창, 거절했으면 버튼을 누를 때까지 기다림
+const startLoc = state => {
+  if (state === 'granted') locate(true, true);
+  else if (state !== 'denied' && !localStorage.getItem('toilet.locLater')) askLocation();
+};
+if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({name: 'geolocation'}).then(r => startLoc(r.state)).catch(() => startLoc('prompt'));
+else startLoc('prompt');
 const IS_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 // 웹에서만 오프라인 저장(서비스 워커). 앱은 파일이 이미 폰 안에 있다
 if (!IS_APP && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
