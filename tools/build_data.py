@@ -8,6 +8,13 @@ SRC = sys.argv[1] if len(sys.argv) > 1 else 'osm.json'
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data.js')
 
 els = json.load(open(SRC, encoding='utf-8'))['elements']
+# 돈키호테는 대부분 shop=variety_store 라서 따로 받은 것을 합친다 (donki.overpassql -> donki.json)
+_dk = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'donki.json')
+if os.path.exists(_dk):
+    _seen = {(e['type'], e['id']) for e in els}
+    els += [e for e in json.load(open(_dk, encoding='utf-8'))['elements'] if (e['type'], e['id']) not in _seen]
+DONKI = r'ドン・?キホーテ|Don Quijote'
+DONKI_NO = r'essence|ピカソ|Picasso'   # 작은 매장 형태는 뺀다
 
 def ll(e):
     if 'lat' in e: return e['lat'], e['lon']
@@ -182,7 +189,7 @@ MARTS = sorted([
     ('comodi-iida', '코모디 이이다'), ('オオゼキ', '오제키'), ('いなげや', '이나게야'), ('PEACOCK', '피콕'), ('ピーコック', '피콕'),
     ('イトーヨーカドー', '이토요카도'), ('東武ストア', '도부 스토어'), ('イオン', '이온'), ('AEON', '이온'), ('コープ', '코프'),
     ('co-op', '코프'), ('CO-OP', '코프'), ('ジェーソン', '제이슨'), ('ベルクス', '베르크스'), ('ベルク', '베르크'),
-    ('Santoku', '산토쿠'), ('三徳', '산토쿠'), ('ダイエー', '다이에'), ('ドン・キホーテ', '돈키호테'), ('ヨークマート', '요크마트'),
+    ('Santoku', '산토쿠'), ('三徳', '산토쿠'), ('ダイエー', '다이에'), ('MEGAドン・キホーテ', '메가 돈키호테'), ('ドン・キホーテUNY', '돈키호테 UNY'), ('ドン・キホーテ', '돈키호테'), ('ドンキホーテ', '돈키호테'), ('ヨークマート', '요크마트'),
     ('ヨークフーズ', '요크푸즈'), ('赤札堂', '아카후다도'), ("Bio C' Bon", '비오세봉'), ('ピアゴ', '피아고'), ('文化堂', '분카도'),
     ('マルマンストア', '마루만 스토어'), ('アタック', '어택'), ('カズン', '카즌'), ('ワイズマート', '와이즈마트'),
     ('みらべる', '미라베루'), ('スーパーバリュー', '슈퍼밸류'), ('よしや', '요시야'), ('大黒屋', '다이코쿠야'),
@@ -227,8 +234,9 @@ for e in els:
         if t.get('access') in ('private', 'no'): continue
         h = hours(t)
         toilets.append(dict(k='g', lat=lat, lon=lon, f=16 if h == '24' else 0, ja=t['name'], ko='', h=None if h == '24' else h, lv=''))
-    elif t.get('shop') == 'supermarket':
+    elif t.get('shop') == 'supermarket' or (t.get('shop') and re.search(DONKI, t.get('name', '') + ' ' + t.get('brand', ''))):
         b = t.get('brand', ''); n = t.get('name', '')
+        if re.search(DONKI_NO, n): skipped['작은 마트'] = skipped.get('작은 마트', 0) + 1; continue
         if chinese(b) or chinese(n) or t.get('toilets') == 'no': continue
         if re.search(MINI, b + ' ' + n): skipped['작은 마트'] = skipped.get('작은 마트', 0) + 1; continue
         ko, hit = '', ''
@@ -237,6 +245,7 @@ for e in els:
         if not ko: skipped['이름 모르는 마트'] = skipped.get('이름 모르는 마트', 0) + 1; continue
         branch = re.sub(re.escape(hit), '', n, flags=re.I).strip()
         branch = re.sub(r'^(ストア|スーパー)\s*', '', branch).strip()
+        if not branch and t.get('branch'): branch = t['branch']
         h = hours(t)
         f = 16 if h == '24' else 0
         if t.get('toilets') == 'yes': f |= 2048

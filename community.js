@@ -37,12 +37,12 @@ const myVotes = JSON.parse(localStorage.getItem('toilet.myv') || '{}');
 const hiddenUids = JSON.parse(localStorage.getItem('toilet.hide') || '[]');   // '이 사람 사진 안 보기'
 const TOS_KEY = 'toilet.tos.20261201';
 
-// 처음 사진을 올릴 때 한 번 보여 주는 규칙
+// 처음 사진을 올릴 때 한 번 보여주는 규칙
 function askTos(then) {
   $('#modalBox').innerHTML = `<h3>사진 올리기 전에</h3>
     <p>올린 사진은 모든 이용자에게 공개돼요.<br>아래 규칙을 지켜주세요.</p>
     <div class="group">
-      <div class="li"><div class="sq" style="background:var(--green)"><i class="ti ti-check"></i></div><div>화장실 입구, 표지판, 안내판처럼<br>화장실이 있다는 걸 보여 주는 사진</div></div>
+      <div class="li"><div class="sq" style="background:var(--green)"><i class="ti ti-check"></i></div><div>화장실 입구, 표지판, 안내판처럼<br>화장실이 있다는 걸 보여주는 사진</div></div>
       <div class="li"><div class="sq" style="background:var(--red)"><i class="ti ti-x"></i></div><div>화장실 안쪽, 칸 안,<br>사람 얼굴이나 몸이 나오는 사진</div></div>
       <div class="li"><div class="sq" style="background:var(--red)"><i class="ti ti-x"></i></div><div>음란하거나 불쾌한 사진, 광고,<br>남의 저작물</div></div>
     </div>
@@ -254,7 +254,7 @@ async function delPhoto(it, p) {
   if (cur === it) loadPhotos(it);
 }
 
-// '정보가 틀렸나요?' -> 앱 안에서 바로 알려 주기 (관리자 페이지 '수정 요청'에 쌓임)
+// '정보가 틀렸나요?' -> 앱 안에서 바로 알려주기 (관리자 페이지 '수정 요청'에 쌓임)
 //   places/{pid}/fixes/{id}  { k: 'none'|'closed'|'place'|'etc', msg, uid, t }
 const FIX_KINDS = [['none', '화장실이 없어요'], ['closed', '문이 닫혀 있었어요'], ['place', '위치가 달라요'], ['etc', '그 밖의 문제']];
 function fixRender(it) {
