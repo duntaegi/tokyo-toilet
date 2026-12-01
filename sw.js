@@ -1,5 +1,5 @@
 // 버전을 올리면 새로 받아요
-const VERSION = 'toilet-v19';
+const VERSION = 'toilet-v20';
 const TILES = 'toilet-tiles';
 const CORE = ['./', 'index.html', 'data.js', 'community.js', 'firebase-config.js', 'terms.html', 'privacy.html', 'legal.css', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
@@ -25,7 +25,8 @@ self.addEventListener('fetch', e => {
   const u = new URL(req.url);
   if (u.origin === location.origin) {
     // 내 파일: 네트워크 먼저, 안 되면 저장본
-    e.respondWith(fetch(req).then(r => {
+    // GitHub Pages 는 파일을 10분 동안 폰에 두게 하므로, 매번 새 버전이 있는지 서버에 물어본다(no-cache)
+    e.respondWith(fetch(req, {cache: 'no-cache'}).then(r => {
       if (r.ok) { const cp = r.clone(); caches.open(VERSION).then(c => c.put(req, cp)); }
       return r;
     }).catch(() => caches.match(req, {ignoreSearch: true}).then(r => r || caches.match('index.html'))));
