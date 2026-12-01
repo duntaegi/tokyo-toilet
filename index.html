@@ -237,7 +237,7 @@ body.full #chips{display:none}
 <script src="data.js"></script>
 <script src="firebase-config.js"></script>
 <script>
-const APP_VER = 'v20';
+const APP_VER = 'v21';
 const CONTACT = 'duntaegi@gmail.com';   // 문의 이메일 (스토어에도 같은 주소)
 const $ = s => document.querySelector(s);
 
@@ -320,13 +320,15 @@ document.querySelectorAll('.chip').forEach(b => {
 });
 
 /* ---------- 지도 ---------- */
+// 마지막으로 찾은 내 위치 (아이폰은 '허용했음'을 알려주지 않아서 앱이 직접 기억한다)
+const LAST_POS = (() => { try { return JSON.parse(localStorage.getItem('toilet.lastPos') || 'null'); } catch (e) { return null; } })();
 const COL = ['#30B07A', '#FF9500', '#AF52DE', '#5856D6'];
 const isToilet = it => it.k === 0 || it.k === 3;
 const KIND = [{name: '공원 근처', icon: 'ti-trees', cls: 't'}, {name: '편의점', icon: 'ti-building-store', cls: 'c'}, {name: '대형마트', icon: 'ti-shopping-cart', cls: 'm'}, {name: '지하철', icon: 'ti-train', cls: 's'}];
 const LL = (lat, lng) => ({lat, lng});
 const map = new maplibregl.Map({
   container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
-  center: [139.7006, 35.6590], zoom: 15.5, minZoom: 9, maxZoom: 19,
+  center: LAST_POS ? [LAST_POS.lng, LAST_POS.lat] : [139.7006, 35.6590], zoom: 15.5, minZoom: 9, maxZoom: 19,
   attributionControl: false, dragRotate: false, pitchWithRotate: false
 });
 map.touchZoomRotate.disableRotation();
@@ -399,12 +401,15 @@ function locate(fly, auto) {
   navigator.geolocation.watchPosition(p => {
     const first = !me;
     me = LL(p.coords.latitude, p.coords.longitude);
+    localStorage.setItem('toilet.locOk', '1');
+    if (inTokyo(me)) localStorage.setItem('toilet.lastPos', JSON.stringify({lat: +me.lat.toFixed(4), lng: +me.lng.toFixed(4)}));
     if (!meMarker) meMarker = new maplibregl.Marker({element: dot('me')}).setLngLat([me.lng, me.lat]).addTo(map);
     else meMarker.setLngLat([me.lng, me.lat]);
     if (first && fly) goMe();
     else if (basis === 'me') { basisPt = me; refresh(); }
   }, e => {
     watching = false; follow = false; $('#locBtn').classList.remove('on');
+    if (e.code === 1) localStorage.removeItem('toilet.locOk');   // 설정에서 꺼 버린 경우
     if (!quiet) toast(e.code === 1 ? '위치 권한이 꺼져 있어요.<br>설정에서 켜면 내 주변을 보여드려요.' : '위치를 찾지 못했어요.');
   }, {enableHighAccuracy: true, maximumAge: 10000, timeout: 20000});
 }
@@ -744,7 +749,7 @@ function askLocation() {
 }
 // 이미 허용했으면 조용히 내 위치로, 아직 안 물어봤으면 먼저 안내 창, 거절했으면 버튼을 누를 때까지 기다림
 const startLoc = state => {
-  if (state === 'granted') locate(true, true);
+  if (state === 'granted' || localStorage.getItem('toilet.locOk')) locate(true, true);   // 한 번 허용했으면 안내 창 없이 바로 내 위치
   else if (state !== 'denied' && !localStorage.getItem('toilet.locLater')) askLocation();
 };
 if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({name: 'geolocation'}).then(r => startLoc(r.state)).catch(() => startLoc('prompt'));

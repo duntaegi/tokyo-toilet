@@ -1,5 +1,5 @@
 // 버전을 올리면 새로 받아요
-const VERSION = 'toilet-v20';
+const VERSION = 'toilet-v21';
 const TILES = 'toilet-tiles';
 const CORE = ['./', 'index.html', 'data.js', 'community.js', 'firebase-config.js', 'terms.html', 'privacy.html', 'legal.css', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
