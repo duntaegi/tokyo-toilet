@@ -246,7 +246,7 @@ body.full #chips{display:none}
 <script src="data.js"></script>
 <script src="firebase-config.js"></script>
 <script>
-const APP_VER = 'v24';
+const APP_VER = 'v25';
 const CONTACT = 'duntaegi@gmail.com';   // 문의 이메일 (스토어에도 같은 주소)
 const $ = s => document.querySelector(s);
 
@@ -526,6 +526,7 @@ function setDOpen(v) {
     const y = map.project([cur.lon, cur.lat]).y, room = innerHeight - detailH();
     if (y > room - 40) map.panBy([0, y - (150 + room) / 2], {duration: 400});
   }
+  if (!v && cur) fitCur(cur, 400);   // 접으면 처음처럼 다시 맞춘다
 }
 function heightOf(m) { return m === 'mini' ? miniH() : m === 'peek' ? peekH() : m === 'full' ? fullH() : detailH(); }
 const wide = () => innerWidth >= 700;
@@ -705,12 +706,16 @@ function openDetail(it, fromMap) {
   selMarker.getElement().style.background = COL[it.k];
   const hasMe = inTokyo(me) && dist(me.lat, me.lng, it.lat, it.lon) < 5000;
   setRoute(hasMe ? [[me.lng, me.lat], [it.lon, it.lat]] : null);
+  fitCur(it, 600);
+}
+function fitCur(it, ms) {
+  const hasMe = inTokyo(me) && dist(me.lat, me.lng, it.lat, it.lon) < 5000;
   // 내 위치와 가까울 때만 둘 다 보이게 맞추고, 멀면 그 장소를 크게 보여준다
   const both = hasMe && dist(me.lat, me.lng, it.lat, it.lon) <= 700;
   const pts = both ? [[me.lng, me.lat], [it.lon, it.lat]] : [[it.lon, it.lat]];
   const lo = [Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1]))], hi = [Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))];
   map.fitBounds([lo, hi], {padding: {top: 170, bottom: detailH() + 30, left: 50, right: 50},
-    maxZoom: both ? 17 : Math.max(map.getZoom(), 16.5), duration: 600});
+    maxZoom: both ? 17 : Math.max(map.getZoom(), 16.5), duration: ms});
 }
 function setRoute(c) {
   if (!mapReady) return;
