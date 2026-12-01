@@ -11,6 +11,7 @@
 :root{--bg:#f2f2f7;--card:#fff;--text:#1c1c1e;--sub:#6e6e73;--muted:#8e8e93;--sep:rgba(60,60,67,.16);--blue:#007AFF;--green:#30B07A;--red:#FF3B30;--fill:rgba(120,120,128,.12)}
 @media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--text:#fff;--sub:#a1a1a6;--sep:rgba(84,84,88,.55);--blue:#0A84FF;--fill:rgba(120,120,128,.24)}}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;padding:calc(env(safe-area-inset-top) + 16px) 0 40px}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .wrap{max-width:720px;margin:0 auto;padding:0 16px}
@@ -71,6 +72,7 @@ h1{font-size:28px;margin:4px 4px 14px;letter-spacing:-.4px}
       <label>링크 버튼 글자<input id="pkGo" maxlength="8" placeholder="보기"></label></div>
       <div class="row2"><label>표시<select id="pkTag"><option value="">없음 (그냥 정보)</option><option value="제휴">제휴 (수수료 받는 링크)</option><option value="광고">광고 (돈 받고 올린 것)</option></select></label>
       <label>순서 (작을수록 위)<input id="pkO" type="number" value="1"></label></div>
+      <label>어느 언어 화면에 보일까요<select id="pkLang"><option value="ko">한국어</option><option value="en">English</option><option value="zh-CN">简体中文</option><option value="zh-TW">繁體中文</option></select></label>
       <div class="hint">수수료나 돈을 받는 링크는 꼭 '제휴'나 '광고'로 표시해주세요. 로고는 허락받기 전엔 쓰지 않아요.</div>
       <div style="display:flex;gap:8px"><button class="btn pri" id="pkSave"><i class="ti ti-check"></i><span>추가하기</span></button><button class="btn" id="pkCancel" hidden>새로 쓰기</button></div>
     </div>
@@ -147,7 +149,7 @@ function render() {
     if (!PK.length) { L.innerHTML = '<div class="empty">아직 혜택이 없어요.<br>위에서 적고 \'추가하기\'를 누르면<br>앱의 \'이 가게에서\' 칸에 바로 나와요.</div>'; return; }
     L.innerHTML = PK.map((p, i) => `<div class="item${p.on ? '' : ' off'}">
       <div class="m"><div class="t"><i class="ti ${esc(p.ic || '')}"></i> ${esc(p.ti || '')} ${p.tag ? `<span class="tag">${esc(p.tag)}</span>` : ''}</div>
-        <div class="s">${esc(PKB[p.b] || p.b)} · 순서 ${p.o || 0}${p.on ? '' : ' · 숨김'}<br>${esc(p.tx || '').replace(/\n/g, '<br>')}${p.url ? `<br><a href="${esc(p.url)}" target="_blank" rel="noopener" style="color:var(--blue)">${esc(p.go || '보기')} ›</a>` : ''}</div></div>
+        <div class="s">${esc(PKB[p.b] || p.b)} · ${esc({ko: '한국어', en: 'English', 'zh-CN': '简体', 'zh-TW': '繁體'}[p.lang || 'ko'])} · 순서 ${p.o || 0}${p.on ? '' : ' · 숨김'}<br>${esc(p.tx || '').replace(/\n/g, '<br>')}${p.url ? `<br><a href="${esc(p.url)}" target="_blank" rel="noopener" style="color:var(--blue)">${esc(p.go || '보기')} ›</a>` : ''}</div></div>
       <div class="a"><button class="btn" data-pk="edit" data-i="${i}">고치기</button>
         <button class="btn ${p.on ? '' : 'grn'}" data-pk="toggle" data-i="${i}">${p.on ? '숨기기' : '보이기'}</button>
         <button class="btn red" data-act="pkdel" data-i="${i}">지우기</button></div></div>`).join('');
@@ -228,10 +230,10 @@ $('#list').onclick = async e => {
 };
 $('#big').onclick = () => $('#big').classList.remove('show');
 // 혜택 적기 / 고치기
-const PKF = {b: '#pkB', ic: '#pkIc', ti: '#pkTi', tx: '#pkTx', url: '#pkUrl', go: '#pkGo', tag: '#pkTag', o: '#pkO'};
+const PKF = {b: '#pkB', ic: '#pkIc', ti: '#pkTi', tx: '#pkTx', url: '#pkUrl', go: '#pkGo', tag: '#pkTag', o: '#pkO', lang: '#pkLang'};
 function pkFill(p) {
   pkEdit = p ? p.id : null;
-  for (const k in PKF) $(PKF[k]).value = p ? (p[k] ?? '') : {b: 'cvs', ic: 'ti-discount-2', tag: '', o: 1}[k] ?? '';
+  for (const k in PKF) $(PKF[k]).value = p ? (p[k] ?? '') : {b: 'cvs', ic: 'ti-discount-2', tag: '', o: 1, lang: 'ko'}[k] ?? '';
   $('#pkSave span').textContent = p ? '고친 내용 저장' : '추가하기';
   $('#pkCancel').hidden = !p;
 }

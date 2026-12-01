@@ -1,7 +1,7 @@
 // 버전을 올리면 새로 받아요
-const VERSION = 'toilet-v28';
+const VERSION = 'toilet-v29';
 const TILES = 'toilet-tiles';
-const CORE = ['./', 'index.html', 'data.js', 'community.js', 'firebase-config.js', 'terms.html', 'privacy.html', 'legal.css', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const CORE = ['./', 'index.html', 'data.js', 'community.js', 'i18n.js', 'names.en.js', 'names.zh-CN.js', 'names.zh-TW.js', 'terms.en.html', 'privacy.en.html', 'terms.zh-CN.html', 'privacy.zh-CN.html', 'terms.zh-TW.html', 'privacy.zh-TW.html', 'firebase-config.js', 'terms.html', 'privacy.html', 'legal.css', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));

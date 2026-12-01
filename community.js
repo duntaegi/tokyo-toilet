@@ -39,15 +39,15 @@ const TOS_KEY = 'toilet.tos.20261201';
 
 // 처음 사진을 올릴 때 한 번 보여주는 규칙
 function askTos(then) {
-  $('#modalBox').innerHTML = `<h3>사진 올리기 전에</h3>
-    <p>올린 사진은 모든 이용자에게 공개돼요.<br>아래 규칙을 지켜주세요.</p>
+  $('#modalBox').innerHTML = `<h3>${t('tosH')}</h3>
+    <p>${t('tosP')}</p>
     <div class="group">
-      <div class="li"><div class="sq" style="background:var(--green)"><i class="ti ti-check"></i></div><div>화장실 입구, 표지판, 안내판처럼<br>화장실이 있다는 걸 보여주는 사진</div></div>
-      <div class="li"><div class="sq" style="background:var(--red)"><i class="ti ti-x"></i></div><div>화장실 안쪽, 칸 안,<br>사람 얼굴이나 몸이 나오는 사진</div></div>
-      <div class="li"><div class="sq" style="background:var(--red)"><i class="ti ti-x"></i></div><div>음란하거나 불쾌한 사진, 광고,<br>남의 저작물</div></div>
+      <div class="li"><div class="sq" style="background:var(--green)"><i class="ti ti-check"></i></div><div>${t('tosOk')}</div></div>
+      <div class="li"><div class="sq" style="background:var(--red)"><i class="ti ti-x"></i></div><div>${t('tosNo1')}</div></div>
+      <div class="li"><div class="sq" style="background:var(--red)"><i class="ti ti-x"></i></div><div>${t('tosNo2')}</div></div>
     </div>
-    <p>규칙을 어긴 사진은 지워지고,<br>그 기기는 더 이상 올릴 수 없게 될 수 있어요.<br><a href="terms.html" target="_blank" rel="noopener">이용약관 전체 보기</a></p>
-    <div class="fixbtns"><button class="fb2" id="tosNo">취소</button><button class="fb1" id="tosOk">동의하고 올리기</button></div>`;
+    <p>${t('tosP2')}<br><a href="terms${LANG === 'ko' ? '' : '.' + LANG}.html" target="_blank" rel="noopener">${t('tosFull')}</a></p>
+    <div class="fixbtns"><button class="fb2" id="tosNo">${t('cancel')}</button><button class="fb1" id="tosOk">${t('agreeUpload')}</button></div>`;
   $('#modal').classList.add('show');
   $('#tosNo').onclick = () => $('#modal').classList.remove('show');
   $('#tosOk').onclick = () => { localStorage.setItem(TOS_KEY, '1'); $('#modal').classList.remove('show'); then(); };
@@ -56,10 +56,10 @@ const tsMs = t => t && t.toMillis ? t.toMillis() : 0;
 function ago(ms) {
   if (!ms) return '';
   const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
-  if (m < 60) return m <= 1 ? '방금' : m + '분 전';
-  const h = Math.round(m / 60); if (h < 24) return h + '시간 전';
-  const d = Math.round(h / 24); if (d < 31) return d + '일 전';
-  return Math.round(d / 30) + '달 전';
+  if (m < 60) return m <= 1 ? t('justNow') : t('minAgo', {n: m});
+  const h = Math.round(m / 60); if (h < 24) return t('hAgo', {n: h});
+  const d = Math.round(h / 24); if (d < 31) return t('dAgo', {n: d});
+  return t('moAgo', {n: Math.round(d / 30)});
 }
 
 // 앱을 열 때 모든 곳의 투표 수를 한 번 받아 온다 (목록 표시용)
@@ -83,8 +83,8 @@ function cmBadge(it) {
   const v = VOTES[pid(it)];
   if (!v || v.y + v.n < BADGE_MIN) return '';
   const r = Math.round(v.y / (v.y + v.n) * 100);
-  return r >= 50 ? ` · <span class="open"><i class="ti ti-circle-check"></i> 있어요 ${r}%</span>`
-                 : ` · <span class="closed"><i class="ti ti-alert-triangle"></i> 없어요 ${100 - r}%</span>`;
+  return r >= 50 ? ` · <span class="open"><i class="ti ti-circle-check"></i> ${t('badgeY', {r})}</span>`
+                 : ` · <span class="closed"><i class="ti ti-alert-triangle"></i> ${t('badgeN', {r: 100 - r})}</span>`;
 }
 
 // 상세 화면 안의 확인 칸 + 사진 칸
@@ -93,22 +93,22 @@ function cmRender(it) {
   const id = pid(it), v = VOTES[id] || {y: 0, n: 0}, tot = v.y + v.n, mine = myVotes[id];
   const r = tot ? Math.round(v.y / tot * 100) : 0;
   box.innerHTML = `
-    <div class="lbl">여기 화장실 있었나요?</div>
+    <div class="lbl">${t('voteQ')}</div>
     <div class="group mb cmv">
       <div class="vbtns">
-        <button class="vb ${mine === 'y' ? 'on y' : ''}" data-v="y"><i class="ti ti-check"></i>있어요</button>
-        <button class="vb ${mine === 'n' ? 'on n' : ''}" data-v="n"><i class="ti ti-x"></i>없어요</button>
+        <button class="vb ${mine === 'y' ? 'on y' : ''}" data-v="y"><i class="ti ti-check"></i>${t('yes')}</button>
+        <button class="vb ${mine === 'n' ? 'on n' : ''}" data-v="n"><i class="ti ti-x"></i>${t('no')}</button>
       </div>
       ${tot ? `<div class="vbar"><div style="width:${r}%"></div></div>
-        <div class="vcnt"><span>있어요 ${v.y}명 (${r}%)</span><span>없어요 ${v.n}명</span></div>
-        ${v.t ? `<div class="vlast">마지막 확인: ${ago(tsMs(v.t))}</div>` : ''}`
-      : `<div class="vlast">아직 아무도 확인하지 않았어요.<br>다녀오셨다면 알려주세요!</div>`}
+        <div class="vcnt"><span>${t('cntY', {n: v.y, r})}</span><span>${t('cntN', {n: v.n})}</span></div>
+        ${v.t ? `<div class="vlast">${t('lastCheck', {t: ago(tsMs(v.t))})}</div>` : ''}`
+      : `<div class="vlast">${t('noVotes')}</div>`}
     </div>
-    <div class="lbl">사진 인증 <span id="phn"></span></div>
+    <div class="lbl">${t('photos')} <span id="phn"></span></div>
     <div class="group cmp"><div class="phs" id="phs">
-      <label class="addph"><input type="file" accept="image/*" id="phIn" hidden><i class="ti ti-camera-plus"></i><span>올리기</span></label>
+      <label class="addph"><input type="file" accept="image/*" id="phIn" hidden><i class="ti ti-camera-plus"></i><span>${t('upload')}</span></label>
     </div></div>
-    <div class="phnote">화장실 입구나 표지판을 찍어주세요.<br>사람 얼굴은 나오지 않게 해주세요.</div>`;
+    <div class="phnote">${t('phNote')}</div>`;
   box.querySelectorAll('.vb').forEach(b => b.onclick = () => vote(it, b.dataset.v));
   $('#phIn').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) upload(it, f); };
   box.querySelector('.addph').addEventListener('click', e => {
@@ -130,21 +130,21 @@ function perkRender(it) {
   const box = $('#perk'); if (!box) return;
   const bs = it.k === 1 ? ['cvs'] : it.k === 2 ? ['mart'] : [];
   for (const [re, b] of BRAND_OF) if (re.test(it.ko || '')) bs.push(b);
-  const list = PERKS.filter(p => bs.includes(p.b)).sort((x, y) => (x.o || 0) - (y.o || 0));
+  const list = PERKS.filter(p => bs.includes(p.b) && (p.lang || 'ko') === LANG).sort((x, y) => (x.o || 0) - (y.o || 0));
   if (!list.length) { box.innerHTML = ''; return; }
   const safe = u => /^https:\/\//.test(u || '') ? u : '';
-  box.innerHTML = `<div class="lbl">이 가게에서</div><div class="group mb perk">${list.map(p => {
+  box.innerHTML = `<div class="lbl">${t('atStore')}</div><div class="group mb perk">${list.map(p => {
     const u = safe(p.url), tag = p.tag ? `<span class="ptag">${esc(p.tag)}</span>` : '';
     const inner = `<div class="sq" style="background:${PERK_IC[p.ic] || '#8E8E93'}"><i class="ti ${PERK_IC[p.ic] ? p.ic : 'ti-info-circle'}"></i></div>
       <div><div class="pt">${esc(p.ti || '')}${tag}</div>${p.tx ? `<div class="ps">${esc(p.tx).replace(/\n/g, '<br>')}</div>` : ''}</div>
-      ${u ? `<span class="pgo">${esc(p.go || '보기')}<i class="ti ti-chevron-right"></i></span>` : ''}`;
+      ${u ? `<span class="pgo">${esc(p.go || t('view'))}<i class="ti ti-chevron-right"></i></span>` : ''}`;
     return u ? `<a class="li" href="${esc(u)}" target="_blank" rel="noopener sponsored">${inner}</a>` : `<div class="li">${inner}</div>`;
   }).join('')}</div>`;
 }
 
 async function vote(it, v) {
   const id = pid(it);
-  if (myVotes[id] === v) { toast('이미 눌렀어요.<br>바꾸려면 반대쪽을 누르세요.'); return; }
+  if (myVotes[id] === v) { toast(t('already')); return; }
   document.querySelectorAll('.vb').forEach(b => b.disabled = true);
   try {
     const u = await fbUser(), {fs, db} = fb;
@@ -162,10 +162,10 @@ async function vote(it, v) {
     if (res) VOTES[id] = res;
     myVotes[id] = v; localStorage.setItem('toilet.myv', JSON.stringify(myVotes));
     if (window.buzz) buzz();
-    toast(v === 'y' ? '알려주셔서 고마워요!' : '알려주셔서 고마워요.<br>다른 분들께 큰 도움이 돼요.');
+    toast(v === 'y' ? t('thanksY') : t('thanksN'));
     refresh();
   } catch (e) {
-    console.error(e); toast('지금은 저장하지 못했어요.<br>잠시 후 다시 눌러주세요.');
+    console.error(e); toast(t('saveFail'));
   }
   if (cur === it) cmRender(it);
 }
@@ -180,12 +180,12 @@ async function loadPhotos(it) {
     if (cur !== it || !$('#phs')) return;
     const list = []; snap.forEach(d => { const x = d.data(); if ((x.rep || 0) < HIDE_AT && !hiddenUids.includes(x.uid)) list.push({id: d.id, ...x}); });
     phCache[id] = list;
-    $('#phn').textContent = list.length ? list.length + '장' : '';
+    $('#phn').textContent = list.length ? t('photoCnt', {n: list.length}) : '';
     wrap.querySelectorAll('.ph').forEach(e => e.remove());
     const add = wrap.querySelector('.addph');
     list.forEach((p, i) => {
       const b = document.createElement('button'); b.className = 'ph';
-      b.innerHTML = `<img src="${p.d}" alt="사진 ${i + 1}">`;
+      b.innerHTML = `<img src="${p.d}" alt="${t('photoN', {n: i + 1})}">`;
       b.onclick = () => viewPhoto(it, p);
       wrap.insertBefore(b, add);
     });
@@ -205,7 +205,7 @@ function shrink(im, max, q, limit) {
 }
 async function upload(it, file) {
   const add = document.querySelector('.addph');
-  if (add) { add.classList.add('busy'); add.querySelector('span').textContent = '올리는 중'; }
+  if (add) { add.classList.add('busy'); add.querySelector('span').textContent = t('uploading'); }
   try {
     const im = await loadImg(file);
     const full = shrink(im, 1280, 0.72, 480000), th = shrink(im, 240, 0.65, 45000);
@@ -215,9 +215,9 @@ async function upload(it, file) {
     b.set(tref, {d: th, uid: u.uid, t: fs.serverTimestamp(), rep: 0});
     b.set(fs.doc(db, 'places', id, 'full', tref.id), {d: full, uid: u.uid, t: fs.serverTimestamp()});
     await b.commit();
-    toast('사진을 올렸어요. 고마워요!');
+    toast(t('uploaded'));
   } catch (e) {
-    console.error(e); toast('사진을 올리지 못했어요.<br>잠시 후 다시 해주세요.');
+    console.error(e); toast(t('uploadFail'));
   }
   if (cur === it) cmRender(it);
 }
@@ -226,7 +226,7 @@ async function upload(it, file) {
 async function viewPhoto(it, p) {
   const v = $('#viewer');
   v.innerHTML = `<img src="${p.d}" alt=""><div class="vtools">
-    <button id="vClose"><i class="ti ti-x"></i>닫기</button><button id="vAct"></button><button id="vHide" hidden><i class="ti ti-eye-off"></i>이 사람 안 보기</button></div>`;
+    <button id="vClose"><i class="ti ti-x"></i>${t('close')}</button><button id="vAct"></button><button id="vHide" hidden><i class="ti ti-eye-off"></i>${t('hideUser')}</button></div>`;
   v.classList.add('show');
   $('#vClose').onclick = () => v.classList.remove('show');
   v.onclick = e => { if (e.target === v) v.classList.remove('show'); };
@@ -234,21 +234,21 @@ async function viewPhoto(it, p) {
   let me = null;
   try { me = (await fbLoad()).auth.currentUser; } catch (e) {}
   const mine = me && me.uid === p.uid;
-  act.innerHTML = mine ? '<i class="ti ti-trash"></i>지우기' : '<i class="ti ti-flag"></i>신고';
+  act.innerHTML = mine ? '<i class="ti ti-trash"></i>' + t('del') : '<i class="ti ti-flag"></i>' + t('report');
   if (!mine) {
     const h = $('#vHide'); h.hidden = false;
     h.onclick = () => {
       hiddenUids.push(p.uid); localStorage.setItem('toilet.hide', JSON.stringify(hiddenUids));
-      v.classList.remove('show'); toast('이 사람이 올린 사진은<br>이제 보이지 않아요.');
+      v.classList.remove('show'); toast(t('userHidden'));
       if (cur === it) loadPhotos(it);
     };
   }
   let armed = false;
   act.onclick = async () => {
-    if (!armed) { armed = true; act.innerHTML = mine ? '한 번 더 누르면 지워져요' : '한 번 더 누르면 신고돼요'; return; }
+    if (!armed) { armed = true; act.innerHTML = mine ? t('delAgain') : t('repAgain'); return; }
     act.disabled = true;
     try { mine ? await delPhoto(it, p) : await report(it, p); v.classList.remove('show'); }
-    catch (e) { console.error(e); toast('지금은 처리하지 못했어요.'); act.disabled = false; }
+    catch (e) { console.error(e); toast(t('actFail')); act.disabled = false; }
   };
   try {   // 큰 그림 받아서 바꿔 끼우기
     const {fs, db} = await fbLoad();
@@ -266,7 +266,7 @@ async function report(it, p) {
     tx.set(rref, {t: fs.serverTimestamp()});
     return true;
   });
-  toast(done ? '신고했어요.<br>신고가 3번 쌓이면 사진이 숨겨져요.' : '이미 신고한 사진이에요.');
+  toast(done ? t('reported') : t('alreadyRep'));
   if (cur === it) loadPhotos(it);
 }
 async function delPhoto(it, p) {
@@ -275,43 +275,43 @@ async function delPhoto(it, p) {
   b.delete(fs.doc(db, 'places', id, 'thumbs', p.id));
   b.delete(fs.doc(db, 'places', id, 'full', p.id));
   await b.commit();
-  toast('사진을 지웠어요.');
+  toast(t('photoDeleted'));
   if (cur === it) loadPhotos(it);
 }
 
 // '정보가 틀렸나요?' -> 앱 안에서 바로 알려주기 (관리자 페이지 '수정 요청'에 쌓임)
 //   places/{pid}/fixes/{id}  { k: 'none'|'closed'|'place'|'etc', msg, uid, t }
-const FIX_KINDS = [['none', '화장실이 없어요'], ['closed', '문이 닫혀 있었어요'], ['place', '위치가 달라요'], ['etc', '그 밖의 문제']];
+const FIX_KINDS = [['none', t('fixNone')], ['closed', t('fixClosed')], ['place', t('fixPlace')], ['etc', t('fixEtc')]];
 function fixRender(it) {
   const box = $('#fix'); if (!box || !FB_CONFIG) return;
-  box.innerHTML = `<button class="report" id="fixBtn">정보가 틀렸나요?</button>`;
+  box.innerHTML = `<button class="report" id="fixBtn">${t('fixLink')}</button>`;
   $('#fixBtn').onclick = () => fixForm(it);
 }
 function fixForm(it) {
   const box = $('#fix');
   box.innerHTML = `
-    <div class="lbl">어떤 점이 달랐나요?</div>
+    <div class="lbl">${t('fixQ')}</div>
     <div class="group fixf">
       ${FIX_KINDS.map(([k, t]) => `<label class="fo"><input type="radio" name="fk" value="${k}"><span>${t}</span></label>`).join('')}
-      <textarea id="fixMsg" maxlength="200" rows="3" placeholder="자세히 적어주시면 도움이 돼요 (선택)"></textarea>
+      <textarea id="fixMsg" maxlength="200" rows="3" placeholder="${t('fixPh')}"></textarea>
     </div>
     <div class="fixerr" id="fixErr"></div>
-    <div class="fixbtns"><button class="fb2" id="fixCancel">취소</button><button class="fb1" id="fixSend">보내기</button></div>`;
+    <div class="fixbtns"><button class="fb2" id="fixCancel">${t('cancel')}</button><button class="fb1" id="fixSend">${t('send')}</button></div>`;
   box.querySelectorAll('input[name=fk]').forEach(r => r.onchange = () => { $('#fixErr').textContent = ''; });
   $('#fixCancel').onclick = () => fixRender(it);
   $('#fixSend').onclick = async () => {
     const k = (box.querySelector('input[name=fk]:checked') || {}).value;
-    if (!k) { $('#fixErr').textContent = '어떤 점이 달랐는지 골라주세요.'; return; }
+    if (!k) { $('#fixErr').textContent = t('fixPick'); return; }
     const msg = $('#fixMsg').value.trim().slice(0, 200);
-    $('#fixSend').disabled = true; $('#fixSend').textContent = '보내는 중';
+    $('#fixSend').disabled = true; $('#fixSend').textContent = t('sending');
     try {
       const u = await fbUser(), {fs, db} = fb;
       await fs.addDoc(fs.collection(db, 'places', pid(it), 'fixes'), {k, msg, uid: u.uid, t: fs.serverTimestamp()});
-      box.innerHTML = `<div class="fixdone">알려주셔서 고마워요.<br>확인해서 고칠게요.</div>`;
+      box.innerHTML = `<div class="fixdone">${t('fixDone')}</div>`;
     } catch (e) {
       console.error(e);
-      $('#fixErr').textContent = '지금은 보내지 못했어요. 잠시 후 다시 해주세요.';
-      $('#fixSend').disabled = false; $('#fixSend').textContent = '보내기';
+      $('#fixErr').textContent = t('fixFail');
+      $('#fixSend').disabled = false; $('#fixSend').textContent = t('send');
     }
   };
   box.scrollIntoView({block: 'nearest', behavior: 'smooth'});
