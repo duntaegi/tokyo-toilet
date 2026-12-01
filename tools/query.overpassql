@@ -7,5 +7,8 @@ map_to_area->.w;
   nwr["shop"="convenience"](area.w);
   nwr["shop"="supermarket"](area.w);
   node["railway"="station"](area.w);
+  nwr["amenity"="townhall"](area.w);
+  nwr["office"="government"](area.w);
+  nwr["amenity"="community_centre"]["name"~"区民|地域センター|出張所"](area.w);
 );
 out center tags;

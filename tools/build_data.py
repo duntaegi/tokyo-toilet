@@ -162,6 +162,16 @@ BRANDS = [
 ]
 STRIP = re.compile(r'^(LAWSON STORE 100|ローソンストア100|NATURAL LAWSON|ナチュラルローソン|LAWSON\+スリーエフ|LAWSON|ローソン|7-ELEVEN|7-Eleven|セブン-イレブン|セブンイレブン|FamilyMart|ファミリーマート|MINISTOP|ミニストップ|NewDays|Daily YAMAZAKI|デイリーヤマザキ|ヤマザキショップ|スリーエフ)\s*')
 
+# ---------- 관공서 ----------
+GOV = r'区役所|出張所|区民事務所|総合支所|支所$|区民センター|地域センター|都庁|行政サービス'
+GOV_NO = r'法務局|税関|気象|国道|整備局|清掃|土木|国土交通|児童館|高齢者'
+# 구 이름을 구글 번역이 한자 뜻으로 읽어 버리는 것 바로잡기, 영어 괄호 빼기
+GOV_FIX = [(r'대전구', '오타구'), (r'카츠\s*시카\s*구', '가쓰시카구'), (r'토시마구', '도시마구'), (r'스미다 구청', '스미다구청'),
+           (r'(\S+구) 관공서 ', r'\1청 '), (r'(\S+구) 관공서$', r'\1청'), (r'\s*\([^)]*[A-Za-z][^)]*\)', ''), (r'\s{2,}', ' ')]
+def gov_ko(k):
+    for a, b in GOV_FIX: k = re.sub(a, b, k)
+    return k.strip()
+
 # ---------- 마트 (화장실이 있는 큰 슈퍼) ----------
 # 손님 화장실이 거의 없는 작은 매장 형태는 뺀다
 MINI = r'まいばすけっと|miniピアゴ|ミニピアゴ'
@@ -212,6 +222,11 @@ for e in els:
         if name in BAD_NAMES: name = ''
         rec = dict(k='t', lat=lat, lon=lon, f=f, ja=name, h=h, lv=t.get('level', ''))
         toilets.append(rec)
+    elif (t.get('amenity') in ('townhall', 'community_centre') or t.get('office') == 'government') and re.search(GOV, t.get('name', '')) and not re.search(GOV_NO, t.get('name', '')):
+        # 관공서: 구청, 출장소, 구민센터처럼 누구나 들어가 화장실을 쓸 수 있는 곳만
+        if t.get('access') in ('private', 'no'): continue
+        h = hours(t)
+        toilets.append(dict(k='g', lat=lat, lon=lon, f=16 if h == '24' else 0, ja=t['name'], ko='', h=None if h == '24' else h, lv=''))
     elif t.get('shop') == 'supermarket':
         b = t.get('brand', ''); n = t.get('name', '')
         if chinese(b) or chinese(n) or t.get('toilets') == 'no': continue
@@ -348,7 +363,12 @@ def ko_toilet_title(ko):
     return (ko + ' 화장실') if ko else ''
 own = [r['ja'] for r in toilets if r['k'] == 't' and r['ja']]
 pk = [r['park']['name'] for r in toilets if r['k'] == 't' and r.get('park') and not r['ja'] and not r['park']['ko']]
-translate_all(own + pk)
+gov = [r['ja'] for r in toilets if r['k'] == 'g']
+translate_all(own + pk + gov)
+for r in toilets:
+    if r['k'] == 'g':
+        k = cache.get(r['ja'], '')
+        if k and not re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', k): r['ko'] = gov_ko(k)
 for r in toilets:
     if r['k'] != 't': continue
     if r['ja'] and ko_toilet_title(cache.get(r['ja'], '')):
@@ -388,7 +408,7 @@ skipped['역 화장실 기본으로 추가'] = added
 st_out = [[s['ko'], s['ja'], s['en'], round(s['lat'], 5), round(s['lon'], 5)] for s in stations]
 pl_out = []
 for r in toilets:
-    row = [{'t': 0, 'c': 1, 'm': 2, 's': 3}[r['k']], round(r['lat'], 5), round(r['lon'], 5), r['f'], r['s'], r['ja']]
+    row = [{'t': 0, 'c': 1, 'm': 2, 's': 3, 'g': 4}[r['k']], round(r['lat'], 5), round(r['lon'], 5), r['f'], r['s'], r['ja']]
     extra = [r.get('ko', ''), r['h'] if r['h'] is not None else 0, r['lv']]
     while extra and extra[-1] in ('', 0, None): extra.pop()
     pl_out.append(row + extra if extra else row)
@@ -402,5 +422,5 @@ with open(OUT, 'w', encoding='utf-8') as fp:
     fp.write('window.P=%s;\n' % json.dumps(pl_out, ensure_ascii=False, separators=(',', ':')))
 
 print('역', len(stations), '(한국어 이름', sum(1 for s in stations if s['ko']), ', 그중 로마자에서 자동 변환', auto, ')')
-print('공원 근처', sum(1 for r in toilets if r['k'] == 't'), '역', sum(1 for r in toilets if r['k'] == 's'), '편의점', sum(1 for r in toilets if r['k'] == 'c'), '마트', sum(1 for r in toilets if r['k'] == 'm'), '(이름 모르는 마트', sum(1 for r in toilets if r['k'] == 'm' and not r['ko']), ')')
+print('관공서', sum(1 for r in toilets if r['k'] == 'g'), '공원 근처', sum(1 for r in toilets if r['k'] == 't'), '역', sum(1 for r in toilets if r['k'] == 's'), '편의점', sum(1 for r in toilets if r['k'] == 'c'), '마트', sum(1 for r in toilets if r['k'] == 'm'), '(이름 모르는 마트', sum(1 for r in toilets if r['k'] == 'm' and not r['ko']), ')')
 print('뺀 것', skipped, '파일 크기', os.path.getsize(OUT)//1024, 'KB')

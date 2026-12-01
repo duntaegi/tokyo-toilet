@@ -11,7 +11,7 @@ service cloud.firestore {
     function isAdmin() {
       return signedIn() && request.auth.token.email == 'duntaegi@gmail.com' && request.auth.token.email_verified == true;
     }
-    function okPid(pid) { return pid.matches('^[tcms]_[0-9]{2}[.][0-9]{1,5}_[0-9]{3}[.][0-9]{1,5}$'); }
+    function okPid(pid) { return pid.matches('^[tcmsg]_[0-9]{2}[.][0-9]{1,5}_[0-9]{3}[.][0-9]{1,5}$'); }
     function votePath(pid) { return /databases/$(db)/documents/places/$(pid)/votes/$(request.auth.uid); }
 
     // 투표 수: 내 표가 바뀐 만큼만 +1 / -1 될 수 있다

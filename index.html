@@ -46,9 +46,10 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #q::placeholder{color:var(--muted)}
 #qx{display:none;font-size:18px;color:var(--muted)}
 #infoBtn{width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:21px;color:var(--blue)}
-#chips{display:flex;gap:6px;margin:10px -14px 0;padding:0 14px 4px;overflow-x:auto;scrollbar-width:none}
+#chips{display:flex;gap:6px;margin:10px -14px 0;padding:0 14px 4px;overflow-x:auto;scrollbar-width:none;
+  --fl:0px;--fr:0px;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 var(--fl),#000 calc(100% - var(--fr)),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 var(--fl),#000 calc(100% - var(--fr)),transparent 100%)}
 #chips::-webkit-scrollbar{display:none}
-.chip{flex:1 0 auto;justify-content:center;height:34px;padding:0 7px;border-radius:17px;display:flex;align-items:center;gap:3px;font-size:14px;letter-spacing:-.2px;
+.chip{flex:0 0 auto;justify-content:center;height:34px;padding:0 12px;border-radius:17px;display:flex;align-items:center;gap:3px;font-size:14px;letter-spacing:-.2px;
   background:var(--float);box-shadow:0 2px 8px rgba(0,0,0,.1);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
 .chip i{font-size:16px}
 .chip.on{background:var(--blue);color:#fff}
@@ -87,7 +88,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .row+.row{border-top:.5px solid var(--sep)}
 .row:active{background:var(--fill)}
 .ic{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;flex-shrink:0}
-.ic.t{background:var(--green)}.ic.c{background:var(--orange)}.ic.m{background:#AF52DE}.ic.s{background:#5856D6}
+.ic.t{background:var(--green)}.ic.c{background:var(--orange)}.ic.m{background:#AF52DE}.ic.s{background:#5856D6}.ic.g{background:#30B0C7}
 .rmain{flex:1;min-width:0}
 .rt{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rs{font-size:13px;color:var(--sub);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -211,8 +212,9 @@ body.full #chips{display:none}
   <div id="chips">
     <button class="chip" data-f="cvs"><i class="ti ti-building-store"></i>편의점</button>
     <button class="chip" data-f="mart"><i class="ti ti-shopping-cart"></i>대형마트</button>
-    <button class="chip" data-f="park"><i class="ti ti-trees"></i>공원 근처</button>
+    <button class="chip" data-f="park"><i class="ti ti-trees"></i>공원</button>
     <button class="chip" data-f="station"><i class="ti ti-train"></i>지하철</button>
+    <button class="chip" data-f="gov"><i class="ti ti-building-bank"></i>관공서</button>
   </div>
 </div>
 <button id="locBtn" class="float" aria-label="내 위치"><i class="ti ti-navigation"></i></button>
@@ -237,7 +239,7 @@ body.full #chips{display:none}
 <script src="data.js"></script>
 <script src="firebase-config.js"></script>
 <script>
-const APP_VER = 'v21';
+const APP_VER = 'v22';
 const CONTACT = 'duntaegi@gmail.com';   // 문의 이메일 (스토어에도 같은 주소)
 const $ = s => document.querySelector(s);
 
@@ -300,15 +302,25 @@ function status(it) {
 }
 
 /* ---------- 필터 ---------- */
-const filt = Object.assign({cvs: true, mart: true, park: true, station: true}, JSON.parse(localStorage.getItem('toilet.filt') || '{}'));
+const filt = Object.assign({cvs: true, mart: true, park: true, station: true, gov: true}, JSON.parse(localStorage.getItem('toilet.filt') || '{}'));
 function pass(it) {
   if (window.REMOVED && REMOVED.size && REMOVED.has(it._pid || (it._pid = pid(it)))) return false;   // 관리자가 없앤 핀
   if (it.k === 1 && !filt.cvs) return false;
   if (it.k === 2 && !filt.mart) return false;
   if (it.k === 0 && !filt.park) return false;
   if (it.k === 3 && !filt.station) return false;
+  if (it.k === 4 && !filt.gov) return false;
   return true;
 }
+// 칩이 화면 밖으로 넘치면, 더 밀 수 있는 쪽 가장자리를 부드럽게 흐리게
+function chipFade() {
+  const c = $('#chips'), max = c.scrollWidth - c.clientWidth;
+  c.style.setProperty('--fl', c.scrollLeft > 2 ? '28px' : '0px');
+  c.style.setProperty('--fr', c.scrollLeft < max - 2 ? '40px' : '0px');
+}
+$('#chips').addEventListener('scroll', chipFade, {passive: true});
+addEventListener('resize', chipFade);
+setTimeout(chipFade, 0);
 document.querySelectorAll('.chip').forEach(b => {
   b.classList.toggle('on', !!filt[b.dataset.f]);
   b.onclick = () => {
@@ -322,9 +334,9 @@ document.querySelectorAll('.chip').forEach(b => {
 /* ---------- 지도 ---------- */
 // 마지막으로 찾은 내 위치 (아이폰은 '허용했음'을 알려주지 않아서 앱이 직접 기억한다)
 const LAST_POS = (() => { try { return JSON.parse(localStorage.getItem('toilet.lastPos') || 'null'); } catch (e) { return null; } })();
-const COL = ['#30B07A', '#FF9500', '#AF52DE', '#5856D6'];
+const COL = ['#30B07A', '#FF9500', '#AF52DE', '#5856D6', '#30B0C7'];
 const isToilet = it => it.k === 0 || it.k === 3;
-const KIND = [{name: '공원 근처', icon: 'ti-trees', cls: 't'}, {name: '편의점', icon: 'ti-building-store', cls: 'c'}, {name: '대형마트', icon: 'ti-shopping-cart', cls: 'm'}, {name: '지하철', icon: 'ti-train', cls: 's'}];
+const KIND = [{name: '공원', icon: 'ti-trees', cls: 't'}, {name: '편의점', icon: 'ti-building-store', cls: 'c'}, {name: '대형마트', icon: 'ti-shopping-cart', cls: 'm'}, {name: '지하철', icon: 'ti-train', cls: 's'}, {name: '관공서', icon: 'ti-building-bank', cls: 'g'}];
 const LL = (lat, lng) => ({lat, lng});
 const map = new maplibregl.Map({
   container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
@@ -351,7 +363,7 @@ map.on('load', () => {
     paint: {'line-color': '#007AFF', 'line-width': 4, 'line-dasharray': [0.1, 2.2]}});
   map.addSource('pts', {type: 'geojson', data: {type: 'FeatureCollection', features: []}});
   map.addLayer({id: 'pts', type: 'circle', source: 'pts', paint: {
-    'circle-color': ['match', ['get', 'k'], 1, COL[1], 2, COL[2], 3, COL[3], COL[0]],
+    'circle-color': ['match', ['get', 'k'], 1, COL[1], 2, COL[2], 3, COL[3], 4, COL[4], COL[0]],
     'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2.5, 13, 4, 15, 6.5, 17, 9],
     'circle-stroke-color': '#fff',
     'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 10, 0.5, 13, 1.2, 15, 2]
@@ -634,6 +646,7 @@ function openDetail(it, fromMap) {
     ['ti-shopping-cart', '#AF52DE', '물건을 사지 않아도 쓸 수 있어요.<br>온 김에 일본 마트 구경도<br>한번 해보세요!']);
   if (it.k === 0) info.push(['ti-moon', '#5856D6', '늦은 밤에는 문을 닫거나<br>어두워서 쓰기 어려울 수 있어요.'], ['ti-wind', '#8E8E93', '관리 상태에 따라<br>냄새가 날 수도 있어요.']);
   if (it.f & F.GEN) info.push(['ti-map-pin', '#FF9500', '역 안 안내판의<br>「トイレ」 표시를 따라가세요.']);
+  if (it.k === 4) info.push(['ti-building-bank', '#30B0C7', '누구나 들어가서<br>화장실을 쓸 수 있어요.'], ['ti-clock', '#FF9500', '구청·출장소는 보통 평일 낮에 열어요.<br>주말·공휴일엔 닫는 곳이 많아요.']);
   if (it.k === 3) info.push(['ti-ticket', '#5856D6', '개찰구 안에 있으면<br>교통카드를 찍고 들어가야 해요.'], ['ti-door-exit', '#30B07A', '개찰구 밖에 화장실이<br>있는 경우도 있어요.']);
 
   $('#detail').innerHTML = `
@@ -718,8 +731,9 @@ $('#infoBtn').onclick = () => {
     <p>도쿄 23구에서 화장실을 쓸 수 있는 곳을<br>가까운 순서로 알려드려요.<br>걸어서 몇 분 걸리는지도 보여드려요.</p>
     <div class="group"><div class="li"><div class="sq" style="background:var(--orange)"><i class="ti ti-building-store"></i></div><div>편의점 ${cnt(1)}곳 (주황색)<br>대부분 빌려 써도 되지만<br>막아둔 곳도 있어요.</div></div>
     <div class="li"><div class="sq" style="background:#AF52DE"><i class="ti ti-shopping-cart"></i></div><div>대형마트 ${cnt(2)}곳 (보라색)<br>라이프, 요크푸즈 같은<br>큰 슈퍼의 손님용 화장실이에요.</div></div>
-    <div class="li"><div class="sq" style="background:var(--green)"><i class="ti ti-trees"></i></div><div>공원 근처 ${cnt(0)}곳 (초록색)<br>공원과 길가의 공중화장실이에요.</div></div>
+    <div class="li"><div class="sq" style="background:var(--green)"><i class="ti ti-trees"></i></div><div>공원 ${cnt(0)}곳 (초록색)<br>공원과 길가의 공중화장실이에요.</div></div>
     <div class="li"><div class="sq" style="background:#5856D6"><i class="ti ti-train"></i></div><div>지하철 ${cnt(3)}곳 (남색)<br>역 안이나 바로 옆의 화장실이에요.</div></div>
+    <div class="li"><div class="sq" style="background:#30B0C7"><i class="ti ti-building-bank"></i></div><div>관공서 ${cnt(4)}곳 (청록색)<br>구청, 출장소, 구민센터예요.</div></div>
     <div class="li"><div class="sq" style="background:#8E8E93"><i class="ti ti-walk"></i></div><div>걸리는 시간은 직선거리로<br>어림한 값이라 실제와 조금 달라요.</div></div></div>
     <p style="text-align:center">장소 정보는 OpenStreetMap 기여자들이<br>모은 자료예요(${esc(window.DATA_DATE)} 기준).<br>없어졌거나 틀린 곳이 있을 수 있어요.</p>
     <p style="text-align:center">지도: © OpenFreeMap, © OpenMapTiles,<br>© OpenStreetMap</p>

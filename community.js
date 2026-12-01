@@ -14,7 +14,7 @@ const VOTES = {};                // pid -> {y, n, t}
 window.REMOVED = new Set(JSON.parse(localStorage.getItem('toilet.removed') || '[]'));
 let fbP = null, fb = null;
 
-const pid = it => 'tcms'[it.k] + '_' + it.lat.toFixed(5) + '_' + it.lon.toFixed(5);
+const pid = it => 'tcmsg'[it.k] + '_' + it.lat.toFixed(5) + '_' + it.lon.toFixed(5);
 function fbLoad() {
   if (!FB_CONFIG) return Promise.reject(new Error('no config'));
   if (fbP) return fbP;

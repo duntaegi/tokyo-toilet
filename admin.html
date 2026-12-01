@@ -67,12 +67,12 @@ const ADMIN = 'duntaegi@gmail.com';
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const KIND = ['공원 근처', '편의점', '대형마트', '지하철'];
+const KIND = ['공원', '편의점', '대형마트', '지하철', '관공서'];
 
 // 장소 id -> 이름 (앱과 같은 방식으로 id 를 만든다)
 const NAMES = {};
 for (const r of window.P) {
-  const id = 'tcms'[r[0]] + '_' + r[1].toFixed(5) + '_' + r[2].toFixed(5);
+  const id = 'tcmsg'[r[0]] + '_' + r[1].toFixed(5) + '_' + r[2].toFixed(5);
   const st = r[4] >= 0 ? window.ST[r[4]] : null;
   NAMES[id] = {name: r[6] || r[5] || (st ? (st[0] || st[1]) + '역 근처' : '이름 없음'), kind: KIND[r[0]], lat: r[1], lon: r[2]};
 }
